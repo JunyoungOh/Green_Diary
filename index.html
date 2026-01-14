@@ -2,7 +2,7 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=0, viewport-fit=cover" />
     <title>GreenDay Diary</title>
     
     <!-- Fonts -->
@@ -61,6 +61,67 @@
       body {
         -webkit-tap-highlight-color: transparent;
         overscroll-behavior-y: none;
+      }
+      
+      /* Safe area inset support for Android/iOS navigation bars */
+      :root {
+        --safe-area-inset-bottom: env(safe-area-inset-bottom, 0px);
+      }
+      
+      .pb-safe {
+        padding-bottom: calc(1.5rem + env(safe-area-inset-bottom, 0px));
+      }
+      
+      .bottom-safe {
+        bottom: env(safe-area-inset-bottom, 0px);
+      }
+      
+      /* Custom date picker wheel styles */
+      .wheel-picker {
+        height: 220px;
+        overflow: hidden;
+        position: relative;
+      }
+      
+      .wheel-picker-highlight {
+        position: absolute;
+        top: 50%;
+        left: 4px;
+        right: 4px;
+        height: 44px;
+        transform: translateY(-50%);
+        background-color: #e7f3e7;
+        border-radius: 8px;
+        pointer-events: none;
+      }
+      
+      .wheel-picker-scroll {
+        height: 100%;
+        overflow-y: scroll;
+        scroll-snap-type: y mandatory;
+        -webkit-overflow-scrolling: touch;
+      }
+      
+      .wheel-picker-scroll::-webkit-scrollbar {
+        display: none;
+      }
+      
+      .wheel-picker-item {
+        height: 44px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        scroll-snap-align: center;
+        font-size: 18px;
+        color: #9ca3af;
+        font-weight: 500;
+        transition: all 0.15s ease;
+      }
+      
+      .wheel-picker-item.selected {
+        font-size: 20px;
+        color: #1a1a1a;
+        font-weight: 700;
       }
     </style>
 </head>

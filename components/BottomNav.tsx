@@ -16,7 +16,7 @@ const BottomNav: React.FC<BottomNavProps> = ({ activeTab, onTabChange }) => {
   ];
 
   return (
-    <nav className="shrink-0 bg-white/90 backdrop-blur-xl border-t border-black/[0.03] pb-6 pt-3 px-6 z-20 absolute bottom-0 w-full">
+    <nav className="shrink-0 bg-white/90 backdrop-blur-xl border-t border-black/[0.03] pb-safe pt-3 px-6 z-20 absolute bottom-0 w-full">
       <ul className="flex items-center justify-between">
         {navItems.map((item) => {
           const isActive = activeTab === item.id;
