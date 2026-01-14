@@ -376,7 +376,7 @@ const FortuneScreen: React.FC = () => {
   const hasProfile = !!state.userProfile.name && !!state.userProfile.birthDate;
 
   return (
-    <div className="flex flex-col h-full bg-[#f6f8f6] pb-32 overflow-y-auto no-scrollbar relative">
+    <div className="flex flex-col h-full bg-[#f6f8f6] pb-nav-safe overflow-y-auto no-scrollbar relative">
        {/* Header */}
        <header className="sticky top-0 z-30 flex items-center justify-between bg-[#f6f8f6]/95 px-4 pb-2 pt-6 backdrop-blur-md">
             <button className="flex size-10 shrink-0 items-center justify-center rounded-full text-text-main transition-colors hover:bg-black/5 opacity-0 pointer-events-none">
@@ -510,7 +510,7 @@ const FortuneScreen: React.FC = () => {
         {/* Settings Modal */}
         {isSettingsOpen && (
         <div className="absolute inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-end sm:items-center justify-center">
-          <div className="bg-white w-full max-w-md rounded-t-[2rem] sm:rounded-[2rem] p-6 animate-slide-up shadow-2xl flex flex-col relative">
+          <div className="bg-white w-full max-w-md rounded-t-[2rem] sm:rounded-[2rem] p-6 pb-safe animate-slide-up shadow-2xl flex flex-col relative">
              <div className="flex items-center justify-between mb-6">
                  <h3 className="text-xl font-bold text-text-main">{t.fortuneSettings}</h3>
                  <button onClick={() => setIsSettingsOpen(false)} className="p-2 rounded-full hover:bg-gray-100 transition-colors">

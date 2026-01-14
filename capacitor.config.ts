@@ -7,6 +7,17 @@ const config: CapacitorConfig = {
   server: {
     androidScheme: 'https'
   },
+  plugins: {
+    Keyboard: {
+      resize: 'body',
+      style: 'dark',
+      resizeOnFullScreen: true,
+    },
+    LocalNotifications: {
+      smallIcon: "ic_stat_icon_config_sample", // specific icon name if available, otherwise defaults
+      iconColor: "#488AFF",
+    }
+  },
   android: {
     buildOptions: {
       keystorePath: undefined,

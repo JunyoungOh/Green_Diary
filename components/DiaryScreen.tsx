@@ -176,7 +176,7 @@ const DiaryScreen: React.FC = () => {
   };
 
   return (
-    <div className="flex flex-col h-full bg-surface pb-24 overflow-y-auto no-scrollbar">
+    <div className="flex flex-col h-full bg-surface pb-nav-safe overflow-y-auto no-scrollbar">
       {/* Sticky Header including date section */}
       <div className="sticky top-0 z-10 bg-surface/95 backdrop-blur-sm">
         {/* Header Row */}
@@ -407,7 +407,7 @@ const DiaryScreen: React.FC = () => {
         {/* Save Button (Moved from Header) */}
         <button 
           onClick={handleSave}
-          className={`w-full py-4 rounded-xl font-bold text-black shadow-lg shadow-primary/30 active:scale-95 transition-all duration-300 mb-8 ${isSaved ? 'bg-black text-white' : 'bg-primary'}`}
+          className={`w-full py-4 rounded-xl font-bold text-black shadow-lg shadow-primary/30 active:scale-95 transition-all duration-300 mb-8 sm:mb-8 ${isSaved ? 'bg-black text-white' : 'bg-primary'}`}
         >
           {isSaved ? 'Entry Saved!' : 'Save Entry'}
         </button>

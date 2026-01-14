@@ -72,7 +72,7 @@ const NotesScreen: React.FC = () => {
   };
 
   return (
-    <div className="flex flex-col h-full bg-[#f6f8f6] pb-24 overflow-hidden relative">
+    <div className="flex flex-col h-full bg-[#f6f8f6] overflow-hidden relative">
       {/* Header */}
       <header className="sticky top-0 z-20 bg-[#f6f8f6]/95 backdrop-blur-md px-5 pt-8 pb-4">
         <div className="flex items-center justify-between mb-4">
@@ -95,7 +95,7 @@ const NotesScreen: React.FC = () => {
       </header>
 
       {/* Grid */}
-      <main className="flex-1 px-5 overflow-y-auto no-scrollbar pb-24">
+      <main className="flex-1 px-5 overflow-y-auto no-scrollbar pb-nav-safe">
         <div className="grid grid-cols-2 gap-4">
             {filteredNotes.length === 0 && (
                 <div className="col-span-2 text-center py-10 text-gray-400">
@@ -153,7 +153,7 @@ const NotesScreen: React.FC = () => {
        {/* Add/Edit Modal */}
        {showModal && (
         <div className="absolute inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-end sm:items-center justify-center">
-          <div className="bg-white w-full max-w-md rounded-t-[2rem] sm:rounded-[2rem] p-6 animate-slide-up shadow-2xl flex flex-col h-[90%] sm:h-[85%] relative">
+          <div className="bg-white w-full max-w-md rounded-t-[2rem] sm:rounded-[2rem] p-6 pb-safe animate-slide-up shadow-2xl flex flex-col h-[90%] sm:h-[85%] relative">
              <div className="flex items-center justify-between mb-4">
                  <h3 className="text-xl font-bold">{editId ? 'Edit Note' : 'New Note'}</h3>
                  <button onClick={() => setShowModal(false)} className="p-2 rounded-full hover:bg-gray-100 transition-colors">
