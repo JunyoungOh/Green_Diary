@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useEffect, useRef, useCallback } from 'react';
+import { App as CapacitorApp } from '@capacitor/app';
 import { useApp } from '../context/AppContext';
 import { getFullDateString } from '../utils/dateUtils';
 
@@ -49,7 +50,16 @@ const WheelPicker: React.FC<WheelPickerProps> = ({
 
   return (
     <div className="wheel-picker">
-      <div className="wheel-picker-highlight" />
+      <div
+        className="wheel-picker-highlight"
+        style={{
+          background: 'transparent',
+          borderTop: '1px solid rgba(0,0,0,0.05)',
+          borderBottom: '1px solid rgba(0,0,0,0.05)',
+          zIndex: 10,
+          pointerEvents: 'none'
+        }}
+      />
       <div
         ref={scrollRef}
         className="wheel-picker-scroll"
@@ -277,10 +287,29 @@ const translations = {
 };
 
 const FortuneScreen: React.FC = () => {
-  const { state, updateUserProfile } = useApp();
+  const { state, updateUserProfile, setIsModalOpen: setGlobalModalOpen } = useApp();
   const [activeTab, setActiveTab] = useState<'today' | 'tomorrow'>('today');
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [isDatePickerOpen, setIsDatePickerOpen] = useState(false);
+
+  useEffect(() => {
+    const isOpen = isSettingsOpen || isDatePickerOpen;
+    setGlobalModalOpen(isOpen);
+
+    let backListener: Promise<any>;
+    if (isOpen) {
+      backListener = CapacitorApp.addListener('backButton', () => {
+        if (isDatePickerOpen) setIsDatePickerOpen(false);
+        else if (isSettingsOpen) setIsSettingsOpen(false);
+      });
+    }
+
+    return () => {
+      if (backListener) {
+        backListener.then(h => h.remove());
+      }
+    };
+  }, [isSettingsOpen, isDatePickerOpen, setGlobalModalOpen]);
   
   // Settings Form State
   const [name, setName] = useState('');

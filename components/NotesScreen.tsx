@@ -1,11 +1,29 @@
 import React, { useState } from 'react';
+import { App as CapacitorApp } from '@capacitor/app';
 import { useApp } from '../context/AppContext';
 import { Note } from '../types';
 
 const NotesScreen: React.FC = () => {
-  const { state, addNote, updateNote, deleteNote, togglePinNote } = useApp();
+  const { state, addNote, updateNote, deleteNote, togglePinNote, isKeyboardOpen, setIsModalOpen: setGlobalModalOpen } = useApp();
   const [searchTerm, setSearchTerm] = useState('');
   const [showModal, setShowModal] = useState(false);
+
+  React.useEffect(() => {
+    setGlobalModalOpen(showModal);
+
+    let backListener: Promise<any>;
+    if (showModal) {
+      backListener = CapacitorApp.addListener('backButton', () => {
+        setShowModal(false);
+      });
+    }
+
+    return () => {
+      if (backListener) {
+        backListener.then(h => h.remove());
+      }
+    };
+  }, [showModal, setGlobalModalOpen]);
   
   // Note Editor State
   const [editId, setEditId] = useState<string | null>(null);
@@ -175,29 +193,31 @@ const NotesScreen: React.FC = () => {
                onChange={e => setNewNoteContent(e.target.value)}
              />
              
-             <div className="flex gap-4 pt-2">
-                {editId && (
-                    <button 
-                       onClick={handleDeleteFromModal}
-                       className="p-4 rounded-xl font-bold bg-red-50 text-red-500 hover:bg-red-100 transition-colors flex items-center justify-center"
-                    >
-                        <span className="material-symbols-rounded">delete</span>
-                    </button>
-                )}
-                
-                <button 
-                   onClick={() => setShowModal(false)}
-                   className="flex-1 py-4 rounded-xl font-bold text-gray-500 hover:bg-gray-100 transition-colors"
-                >
-                    Cancel
-                </button>
-                <button 
-                   onClick={handleSaveNote}
-                   className="flex-1 py-4 rounded-xl font-bold bg-primary text-black shadow-lg shadow-primary/30"
-                >
-                    {editId ? 'Save Changes' : 'Save Note'}
-                </button>
-             </div>
+             {!isKeyboardOpen && (
+               <div className="flex gap-4 pt-2">
+                  {editId && (
+                      <button
+                         onClick={handleDeleteFromModal}
+                         className="p-4 rounded-xl font-bold bg-red-50 text-red-500 hover:bg-red-100 transition-colors flex items-center justify-center"
+                      >
+                          <span className="material-symbols-rounded">delete</span>
+                      </button>
+                  )}
+
+                  <button
+                     onClick={() => setShowModal(false)}
+                     className="flex-1 py-4 rounded-xl font-bold text-gray-500 hover:bg-gray-100 transition-colors"
+                  >
+                      Cancel
+                  </button>
+                  <button
+                     onClick={handleSaveNote}
+                     className="flex-1 py-4 rounded-xl font-bold bg-primary text-black shadow-lg shadow-primary/30"
+                  >
+                      {editId ? 'Save Changes' : 'Save Note'}
+                  </button>
+               </div>
+             )}
           </div>
         </div>
       )}

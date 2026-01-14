@@ -2,6 +2,7 @@ import React, { createContext, useContext, useState, useEffect, useRef, ReactNod
 import { AppState, DiaryEntry, ScheduleEvent, Note, AppContextType, UserProfile, BackupData } from '../types';
 import { LocalNotifications } from '@capacitor/local-notifications';
 import { Capacitor } from '@capacitor/core';
+import { Keyboard } from '@capacitor/keyboard';
 
 const BACKUP_VERSION = '1.0.0';
 
@@ -10,8 +11,10 @@ const AppContext = createContext<AppContextType | undefined>(undefined);
 // Helper to convert event time to Date object
 const getNotificationDate = (event: ScheduleEvent): Date | null => {
   if (!event.time) return null;
+  // Use endDate if available, otherwise date
+  const targetDateStr = event.endDate || event.date;
   const [hours, minutes] = event.time.split(':').map(Number);
-  const eventDate = new Date(event.date);
+  const eventDate = new Date(targetDateStr);
   eventDate.setHours(hours, minutes, 0, 0);
   // Subtract offset minutes
   if (event.alarm) {
@@ -41,6 +44,21 @@ const requestNotificationPermission = async (): Promise<boolean> => {
   }
 };
 
+const createNotificationChannel = async () => {
+    if (Capacitor.isNativePlatform()) {
+        // Create a channel for high importance notifications (Sound + Vibrate)
+        await LocalNotifications.createChannel({
+            id: 'greenday_alert',
+            name: 'GreenDay Alerts',
+            description: 'GreenDay Schedule Alerts',
+            importance: 5, // High
+            visibility: 1, // Public
+            sound: 'default',
+            vibration: true,
+        });
+    }
+};
+
 const scheduleNotification = async (event: ScheduleEvent) => {
   if (!event.alarm || !event.time) return;
 
@@ -52,10 +70,16 @@ const scheduleNotification = async (event: ScheduleEvent) => {
 
   const offsetText = event.alarm.offset === 0
     ? '지금'
-    : `${event.alarm.offset}분 후`;
+    : `${event.alarm.offset}분 후`; // This text logic might be 'Before X min' actually.
+    // Usually offset means "Alert X mins before".
+    // So message should probably be "Starts in X mins" or similar if offset > 0.
+    // If offset is 60, it alerts 60 mins before.
+
+  const bodyText = event.alarm.offset === 0
+      ? `${event.title} - 지금 시작합니다.`
+      : `${event.title} - ${event.alarm.offset}분 후에 시작합니다.`;
 
   // Use a hash of ID for notification ID (needs to be integer for Android)
-  // Simple hash function
   let hash = 0;
   for (let i = 0; i < event.id.length; i++) {
     const char = event.id.charCodeAt(i);
@@ -65,16 +89,25 @@ const scheduleNotification = async (event: ScheduleEvent) => {
   const notifId = Math.abs(hash);
 
   if (Capacitor.isNativePlatform()) {
+    // Determine Channel ID based on alarm type
+    // If we want both sound and vibrate, use our custom channel.
+    // The standard plugin behavior uses 'default' usually.
+    // To FORCE vibration/sound, we use the high importance channel.
+
+    // Note: LocalNotifications plugin creates 'default' channel automatically.
+    // We will use 'greenday_alert' for important ones.
+
     await LocalNotifications.schedule({
       notifications: [
         {
           title: 'GreenDay 일정 알림',
-          body: `${event.title} - ${offsetText} 시작`,
+          body: bodyText,
           id: notifId,
           schedule: { at: notificationDate },
-          sound: event.alarm.type === 'sound' ? undefined : undefined, // Default sound
-          extra: { eventId: event.id },
-          channelId: 'default' // Ensure you have a channel on Android if customized
+          channelId: 'greenday_alert', // Use our custom channel
+          // Sound is controlled by channel on Android O+, but we can pass sound filename if needed
+          sound: event.alarm.type === 'vibrate' ? undefined : undefined,
+          extra: { eventId: event.id }
         }
       ]
     });
@@ -84,12 +117,13 @@ const scheduleNotification = async (event: ScheduleEvent) => {
     setTimeout(async () => {
       if (Notification.permission === 'granted') {
         new Notification('GreenDay 일정 알림', {
-          body: `${event.title} - ${offsetText} 시작`,
+          body: bodyText,
           icon: '/favicon.ico',
           tag: event.id,
         });
-        if (event.alarm?.type === 'vibrate' && 'vibrate' in navigator) {
-            navigator.vibrate([200, 100, 200, 100, 200]);
+
+        if ((event.alarm?.type === 'vibrate' || event.alarm?.type === 'both') && 'vibrate' in navigator) {
+            navigator.vibrate([500, 200, 500]);
         }
       }
     }, delay);
@@ -97,7 +131,6 @@ const scheduleNotification = async (event: ScheduleEvent) => {
 };
 
 const cancelNotification = async (eventId: string) => {
-  // Recalculate hash ID
   let hash = 0;
   for (let i = 0; i < eventId.length; i++) {
     const char = eventId.charCodeAt(i);
@@ -109,8 +142,6 @@ const cancelNotification = async (eventId: string) => {
   if (Capacitor.isNativePlatform()) {
     await LocalNotifications.cancel({ notifications: [{ id: notifId }] });
   }
-  // Web fallback doesn't easily support cancelling setTimeouts without storing IDs separately,
-  // but in this hybrid approach, we assume native for Android focus.
 };
 
 const initialState: AppState = {
@@ -138,33 +169,47 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     }
   });
   
+  const [isKeyboardOpen, setIsKeyboardOpen] = useState(false);
+  const [isModalOpen, setIsModalOpen] = useState(false);
+
   const isInitialMount = useRef(true);
 
   useEffect(() => {
     localStorage.setItem('greenDayData', JSON.stringify(state));
   }, [state]);
   
-  // Schedule all notifications on initial load
+  // Setup Notifications & Keyboard Listeners
   useEffect(() => {
     if (isInitialMount.current) {
       isInitialMount.current = false;
       
       const setupNotifications = async () => {
-        // Request permissions on startup
         await requestNotificationPermission();
-
-        // In a real app, you might check if notifications are already scheduled using LocalNotifications.getPending()
-        // Here we just re-schedule future ones or rely on what's there.
-        // For simplicity, we can just ensure permissions are asked.
+        await createNotificationChannel();
       };
       
       setupNotifications();
+    }
+
+    // Global Keyboard Listeners
+    // We add them here in Context to ensure they persist across route changes if App re-renders
+    if (Capacitor.isNativePlatform()) {
+      const showListener = Keyboard.addListener('keyboardWillShow', () => {
+        setIsKeyboardOpen(true);
+      });
+      const hideListener = Keyboard.addListener('keyboardWillHide', () => {
+        setIsKeyboardOpen(false);
+      });
+
+      return () => {
+        showListener.then(h => h.remove());
+        hideListener.then(h => h.remove());
+      };
     }
   }, []);
 
   const addDiaryEntry = (entry: DiaryEntry) => {
     setState(prev => {
-      // Remove existing entry for same date if exists, then add new one
       const filtered = prev.diaryEntries.filter(e => e.date !== entry.date);
       return { ...prev, diaryEntries: [...filtered, entry] };
     });
@@ -193,7 +238,6 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       ...prev,
       scheduleEvents: prev.scheduleEvents.map(e => e.id === event.id ? event : e)
     }));
-    // Reschedule notification
     cancelNotification(event.id);
     if (event.alarm && event.time && !event.completed) {
       scheduleNotification(event);
@@ -264,32 +308,24 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
 
   const importData = (backup: BackupData): { success: boolean; message: string } => {
     try {
-      // Validate backup structure
       if (!backup || !backup.data) {
         return { success: false, message: '잘못된 백업 파일 형식입니다.' };
       }
-
       if (!backup.version) {
         return { success: false, message: '백업 파일 버전 정보가 없습니다.' };
       }
-
       const { data } = backup;
-
-      // Validate required fields
       if (!Array.isArray(data.diaryEntries) || 
           !Array.isArray(data.scheduleEvents) || 
           !Array.isArray(data.notes)) {
         return { success: false, message: '백업 데이터 구조가 올바르지 않습니다.' };
       }
-
-      // Import the data
       setState({
         diaryEntries: data.diaryEntries || [],
         scheduleEvents: data.scheduleEvents || [],
         notes: data.notes || [],
         userProfile: data.userProfile || { name: '', birthDate: '', language: 'en' }
       });
-
       return { success: true, message: '백업을 성공적으로 불러왔습니다.' };
     } catch (error) {
       console.error('Import error:', error);
@@ -300,6 +336,9 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   return (
     <AppContext.Provider value={{
       state,
+      isKeyboardOpen,
+      isModalOpen,
+      setIsModalOpen,
       addDiaryEntry,
       getDiaryEntry,
       deleteDiaryEntry,
