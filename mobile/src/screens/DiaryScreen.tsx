@@ -96,7 +96,10 @@ const DiaryScreen: React.FC = () => {
       
       const date = new Date().toISOString().split('T')[0];
       const filename = `greenday_backup_${date}.json`;
-      const fileUri = FileSystem.cacheDirectory + filename;
+      
+      // Save to Documents directory which persists after app deletion
+      const docDir = FileSystem.documentDirectory;
+      const fileUri = docDir + filename;
       
       await FileSystem.writeAsStringAsync(fileUri, jsonString, {
         encoding: FileSystem.EncodingType.UTF8,
@@ -105,14 +108,24 @@ const DiaryScreen: React.FC = () => {
       const isSharingAvailable = await Sharing.isAvailableAsync();
       
       if (isSharingAvailable) {
+        // Open share sheet to let user save the file to a permanent location
         await Sharing.shareAsync(fileUri, {
           mimeType: 'application/json',
           dialogTitle: '백업 파일 저장',
           UTI: 'public.json',
         });
-        Alert.alert('완료', '백업 파일을 저장하거나 공유할 수 있습니다.');
+        
+        Alert.alert(
+          '백업 완료',
+          `백업 파일이 생성되었습니다.\n\n파일명: ${filename}\n\n공유 옵션에서 "파일에 저장" 또는 클라우드 서비스를 선택하여 안전한 위치에 저장해주세요.`,
+          [{ text: '확인', style: 'default' }]
+        );
       } else {
-        Alert.alert('오류', '이 기기에서는 파일 공유를 사용할 수 없습니다.');
+        Alert.alert(
+          '백업 완료',
+          `백업 파일이 생성되었습니다.\n\n저장 위치: ${fileUri}`,
+          [{ text: '확인', style: 'default' }]
+        );
       }
     } catch (error) {
       console.error('Export error:', error);
@@ -284,21 +297,35 @@ const DiaryScreen: React.FC = () => {
 
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
-      {/* Header with keyhole button */}
-      <View style={styles.header}>
-        {showBackup ? (
-          <TouchableOpacity onPress={() => setShowBackup(false)} style={styles.headerButton}>
-            <MaterialCommunityIcons name="arrow-left" size={24} color="#1a1a1a" />
+      {/* Sticky Header with date section */}
+      <View style={styles.stickyHeader}>
+        {/* Header with keyhole button */}
+        <View style={styles.header}>
+          {showBackup ? (
+            <TouchableOpacity onPress={() => setShowBackup(false)} style={styles.headerButton}>
+              <MaterialCommunityIcons name="arrow-left" size={24} color="#1a1a1a" />
+            </TouchableOpacity>
+          ) : (
+            <View style={styles.headerButton} />
+          )}
+          <TouchableOpacity
+            onPress={() => setShowBackup(!showBackup)}
+            style={[styles.headerButton, showBackup && styles.headerButtonActive]}
+          >
+            <MaterialCommunityIcons name="lock" size={22} color={showBackup ? '#000' : '#6b7280'} />
           </TouchableOpacity>
-        ) : (
-          <View style={styles.headerButton} />
+        </View>
+
+        {/* Date section - also sticky */}
+        {!showBackup && (
+          <View style={styles.dateContainer}>
+            <Text style={styles.dateLabel}>Daily Entry</Text>
+            <Text style={styles.dateTitle}>{getDayName(today)},</Text>
+            <Text style={styles.dateSubtitle}>
+              {getMonthName(today)} {today.getDate()}
+            </Text>
+          </View>
         )}
-        <TouchableOpacity
-          onPress={() => setShowBackup(!showBackup)}
-          style={[styles.headerButton, showBackup && styles.headerButtonActive]}
-        >
-          <MaterialCommunityIcons name="lock" size={22} color={showBackup ? '#000' : '#6b7280'} />
-        </TouchableOpacity>
       </View>
 
       {showBackup ? (
@@ -309,15 +336,6 @@ const DiaryScreen: React.FC = () => {
           contentContainerStyle={styles.scrollContent}
           showsVerticalScrollIndicator={false}
         >
-          {/* Date */}
-          <View style={styles.dateContainer}>
-          <Text style={styles.dateLabel}>Daily Entry</Text>
-          <Text style={styles.dateTitle}>{getDayName(today)},</Text>
-          <Text style={styles.dateSubtitle}>
-            {getMonthName(today)} {today.getDate()}
-          </Text>
-        </View>
-
         {/* Mood Selector */}
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>How are you feeling?</Text>
@@ -458,6 +476,9 @@ const DiaryScreen: React.FC = () => {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
+    backgroundColor: '#f8faf8',
+  },
+  stickyHeader: {
     backgroundColor: '#f8faf8',
   },
   header: {

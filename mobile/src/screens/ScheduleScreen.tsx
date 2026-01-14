@@ -47,6 +47,10 @@ const ScheduleScreen: React.FC = () => {
   const [newEventDate, setNewEventDate] = useState(formatDateKey(new Date()));
   const [newEventTime, setNewEventTime] = useState<string>('');
   const [selectedColor, setSelectedColor] = useState('bg-green-400');
+  
+  // Alarm State
+  const [alarmOffset, setAlarmOffset] = useState<number>(10);
+  const [alarmType, setAlarmType] = useState<'sound' | 'vibrate'>('sound');
 
   const getDaysInMonth = (date: Date) => {
     const year = date.getFullYear();
@@ -88,6 +92,8 @@ const ScheduleScreen: React.FC = () => {
     setNewEventDate(formatDateKey(new Date()));
     setNewEventTime('');
     setSelectedColor('bg-green-400');
+    setAlarmOffset(10);
+    setAlarmType('sound');
     setEditId(null);
   };
 
@@ -103,11 +109,23 @@ const ScheduleScreen: React.FC = () => {
     setNewEventDate(evt.date);
     setNewEventTime(evt.time || '');
     setSelectedColor(evt.color);
+    if (evt.alarm) {
+      setAlarmOffset(evt.alarm.offset);
+      setAlarmType(evt.alarm.type);
+    } else {
+      setAlarmOffset(10);
+      setAlarmType('sound');
+    }
     setShowModal(true);
   };
 
   const handleSaveEvent = () => {
     if (!newEventTitle) return;
+
+    const alarmData = newEventTime ? {
+      offset: alarmOffset,
+      type: alarmType
+    } : undefined;
 
     const eventData: ScheduleEvent = {
       id: editId || Date.now().toString(),
@@ -116,6 +134,7 @@ const ScheduleScreen: React.FC = () => {
       time: newEventTime || undefined,
       color: selectedColor,
       completed: false,
+      alarm: alarmData,
     };
 
     if (editId) {
@@ -457,6 +476,91 @@ const ScheduleScreen: React.FC = () => {
                 />
               </View>
             </View>
+
+            {/* Alarm Settings (Conditional) */}
+            {newEventTime ? (
+              <View style={styles.alarmSection}>
+                <View style={styles.alarmHeader}>
+                  <MaterialCommunityIcons name="bell-ring" size={18} color="#1a1a1a" />
+                  <Text style={styles.alarmTitle}>알림 설정</Text>
+                </View>
+                
+                {/* Offset Selection */}
+                <View style={styles.alarmOffsetGrid}>
+                  {[
+                    { label: '정시', val: 0 },
+                    { label: '10분 전', val: 10 },
+                    { label: '30분 전', val: 30 },
+                    { label: '1시간 전', val: 60 },
+                  ].map((opt) => (
+                    <TouchableOpacity
+                      key={opt.val}
+                      onPress={() => setAlarmOffset(opt.val)}
+                      style={[
+                        styles.alarmOffsetButton,
+                        alarmOffset === opt.val && styles.alarmOffsetButtonActive,
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.alarmOffsetText,
+                          alarmOffset === opt.val && styles.alarmOffsetTextActive,
+                        ]}
+                      >
+                        {opt.label}
+                      </Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+
+                {/* Type Selection */}
+                <View style={styles.alarmTypeContainer}>
+                  <TouchableOpacity
+                    onPress={() => setAlarmType('sound')}
+                    style={[
+                      styles.alarmTypeButton,
+                      alarmType === 'sound' && styles.alarmTypeButtonActiveSound,
+                    ]}
+                  >
+                    <MaterialCommunityIcons
+                      name="volume-high"
+                      size={16}
+                      color={alarmType === 'sound' ? '#15803d' : '#9ca3af'}
+                    />
+                    <Text
+                      style={[
+                        styles.alarmTypeText,
+                        alarmType === 'sound' && styles.alarmTypeTextActiveSound,
+                      ]}
+                    >
+                      소리
+                    </Text>
+                  </TouchableOpacity>
+                  <View style={styles.alarmTypeDivider} />
+                  <TouchableOpacity
+                    onPress={() => setAlarmType('vibrate')}
+                    style={[
+                      styles.alarmTypeButton,
+                      alarmType === 'vibrate' && styles.alarmTypeButtonActiveVibrate,
+                    ]}
+                  >
+                    <MaterialCommunityIcons
+                      name="vibrate"
+                      size={16}
+                      color={alarmType === 'vibrate' ? '#ea580c' : '#9ca3af'}
+                    />
+                    <Text
+                      style={[
+                        styles.alarmTypeText,
+                        alarmType === 'vibrate' && styles.alarmTypeTextActiveVibrate,
+                      ]}
+                    >
+                      진동
+                    </Text>
+                  </TouchableOpacity>
+                </View>
+              </View>
+            ) : null}
 
             <View style={styles.colorSection}>
               <Text style={styles.colorSectionTitle}>Color Code</Text>
@@ -842,6 +946,92 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: '500',
     color: '#374151',
+  },
+  alarmSection: {
+    backgroundColor: '#f8fcf8',
+    borderWidth: 1,
+    borderColor: 'rgba(34, 197, 94, 0.2)',
+    borderRadius: 16,
+    padding: 16,
+    marginBottom: 24,
+  },
+  alarmHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginBottom: 16,
+  },
+  alarmTitle: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#1a1a1a',
+  },
+  alarmOffsetGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+    marginBottom: 16,
+  },
+  alarmOffsetButton: {
+    paddingVertical: 10,
+    paddingHorizontal: 16,
+    backgroundColor: '#fff',
+    borderWidth: 1,
+    borderColor: '#e5e7eb',
+    borderRadius: 10,
+  },
+  alarmOffsetButtonActive: {
+    backgroundColor: '#2BEE2B',
+    borderColor: '#2BEE2B',
+  },
+  alarmOffsetText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#6b7280',
+  },
+  alarmOffsetTextActive: {
+    color: '#000',
+  },
+  alarmTypeContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#fff',
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: '#e5e7eb',
+    padding: 4,
+  },
+  alarmTypeButton: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 4,
+    paddingVertical: 10,
+    borderRadius: 8,
+  },
+  alarmTypeButtonActiveSound: {
+    backgroundColor: '#f0fdf4',
+  },
+  alarmTypeButtonActiveVibrate: {
+    backgroundColor: '#fff7ed',
+  },
+  alarmTypeDivider: {
+    width: 1,
+    height: 16,
+    backgroundColor: '#e5e7eb',
+    marginHorizontal: 4,
+  },
+  alarmTypeText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#9ca3af',
+  },
+  alarmTypeTextActiveSound: {
+    color: '#15803d',
+  },
+  alarmTypeTextActiveVibrate: {
+    color: '#ea580c',
   },
   colorSection: {
     marginBottom: 24,
