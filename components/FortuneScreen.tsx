@@ -1,0 +1,301 @@
+import React, { useState, useMemo, useEffect } from 'react';
+import { useApp } from '../context/AppContext';
+import { getFullDateString } from '../utils/dateUtils';
+
+// Simple seeded random to keep fortune consistent per day
+const seededRandom = (seed: string) => {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < seed.length; i++) {
+    h ^= seed.charCodeAt(i);
+    h = Math.imul(h, 0x01000193);
+  }
+  return function() {
+    h = Math.imul(h ^ (h >>> 16), 2246822507);
+    h = Math.imul(h ^ (h >>> 13), 3266489909);
+    return ((h ^= h >>> 16) >>> 0) / 4294967296;
+  }
+}
+
+const FortuneScreen: React.FC = () => {
+  const { state, updateUserProfile } = useApp();
+  const [activeTab, setActiveTab] = useState<'today' | 'tomorrow'>('today');
+  const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+  
+  // Settings Form State
+  const [name, setName] = useState('');
+  const [birthDate, setBirthDate] = useState('');
+  const [language, setLanguage] = useState<'en' | 'ko'>('ko');
+
+  // Load existing profile into form when settings open
+  useEffect(() => {
+    if (isSettingsOpen) {
+      setName(state.userProfile.name || '');
+      setBirthDate(state.userProfile.birthDate || '');
+      setLanguage(state.userProfile.language || 'ko');
+    }
+  }, [isSettingsOpen, state.userProfile]);
+
+  const targetDate = useMemo(() => {
+    const d = new Date();
+    if (activeTab === 'tomorrow') {
+      d.setDate(d.getDate() + 1);
+    }
+    return d;
+  }, [activeTab]);
+
+  const fortuneData = useMemo(() => {
+    const { name, birthDate, language } = state.userProfile;
+    
+    // Seed combines Date + Name + BirthDate
+    // If name/birthdate is missing, it falls back to just the date (generic fortune)
+    const seedString = `${targetDate.toDateString()}-${name}-${birthDate}`;
+    const rng = seededRandom(seedString);
+    
+    const items = ['Mirror', 'Pen', 'Coin', 'Ring', 'Book', 'Key', 'Watch', 'Crystal'];
+    const colors = ['Green', 'Blue', 'Red', 'Gold', 'Silver', 'White', 'Purple', 'Teal'];
+    const numbers = ['One', 'Three', 'Seven', 'Nine', 'Eleven', 'Twenty', 'Five'];
+    
+    // Personalized Texts based on randomness
+    const textsEN = [
+      "Great things are coming your way. Be prepared for a pleasant surprise.",
+      "Take it slow today. Consistency is key to your long term success.",
+      "A friend might need your help today. Reaching out will bring good luck.",
+      "Your creative energy is high. Use it to solve a problem that's been bugging you.",
+      "Patience is a virtue. Wait for the right moment to act.",
+      "An unexpected opportunity will arise. Keep your eyes open.",
+      "Trust your intuition today; it will lead you to the right path.",
+      "Small acts of kindness will return to you tenfold today."
+    ];
+
+    const textsKO = [
+      "좋은 일들이 다가오고 있습니다. 기분 좋은 놀라움을 준비하세요.",
+      "오늘은 천천히 가세요. 꾸준함이 장기적인 성공의 열쇠입니다.",
+      "친구가 당신의 도움을 필요로 할 수 있습니다. 먼저 손을 내밀면 행운이 따릅니다.",
+      "창의적인 에너지가 넘칩니다. 그동안 당신을 괴롭히던 문제를 해결하는 데 사용하세요.",
+      "인내는 미덕입니다. 행동하기에 적절한 순간을 기다리세요.",
+      "뜻밖의 기회가 찾아올 것입니다. 눈을 크게 뜨고 살펴보세요.",
+      "오늘 당신의 직감을 믿으세요. 올바른 길로 안내해 줄 것입니다.",
+      "작은 친절이 오늘 당신에게 열 배로 돌아올 것입니다."
+    ];
+
+    const selectedTexts = language === 'ko' ? textsKO : textsEN;
+
+    return {
+      overall: Math.floor(rng() * 3) + 3, // 3 to 5 stars
+      text: selectedTexts[Math.floor(rng() * selectedTexts.length)],
+      item: items[Math.floor(rng() * items.length)],
+      color: colors[Math.floor(rng() * colors.length)],
+      number: numbers[Math.floor(rng() * numbers.length)],
+      wealth: (rng() * 2 + 3).toFixed(1),
+      love: (rng() * 2 + 3).toFixed(1),
+      health: (rng() * 2 + 3).toFixed(1),
+      career: (rng() * 2 + 3).toFixed(1),
+    };
+  }, [targetDate, state.userProfile]);
+
+  const handleSaveSettings = () => {
+    updateUserProfile({ name, birthDate, language });
+    setIsSettingsOpen(false);
+  };
+
+  const hasProfile = !!state.userProfile.name && !!state.userProfile.birthDate;
+
+  return (
+    <div className="flex flex-col h-full bg-[#f6f8f6] pb-24 overflow-y-auto no-scrollbar relative">
+       {/* Header */}
+       <header className="sticky top-0 z-30 flex items-center justify-between bg-[#f6f8f6]/95 px-4 pb-2 pt-6 backdrop-blur-md">
+            <button className="flex size-10 shrink-0 items-center justify-center rounded-full text-text-main transition-colors hover:bg-black/5 opacity-0 pointer-events-none">
+                <span className="material-symbols-rounded text-2xl">arrow_back</span>
+            </button>
+            <h2 className="flex-1 text-center text-lg font-bold leading-tight tracking-tight text-text-main">
+                {getFullDateString(targetDate)}
+            </h2>
+            <button 
+                onClick={() => setIsSettingsOpen(true)}
+                className="flex size-10 shrink-0 items-center justify-center rounded-full text-text-main transition-colors hover:bg-black/5"
+            >
+                <span className="material-symbols-rounded text-2xl">settings</span>
+            </button>
+        </header>
+
+        <main className="flex flex-col gap-6 px-5 py-2 animate-fade-in">
+            {/* Toggle */}
+            <div className="flex h-12 w-full items-center justify-center rounded-full bg-[#e7f3e7] p-1">
+                <button 
+                    onClick={() => setActiveTab('today')}
+                    className={`flex-1 rounded-full text-sm font-bold h-full transition-all ${activeTab === 'today' ? 'bg-primary text-black shadow-sm' : 'text-text-muted hover:text-text-main'}`}
+                >
+                    Today
+                </button>
+                <button 
+                     onClick={() => setActiveTab('tomorrow')}
+                     className={`flex-1 rounded-full text-sm font-bold h-full transition-all ${activeTab === 'tomorrow' ? 'bg-primary text-black shadow-sm' : 'text-text-muted hover:text-text-main'}`}
+                >
+                    Tomorrow
+                </button>
+            </div>
+
+            {!hasProfile ? (
+                 <div className="flex flex-col items-center justify-center py-10 rounded-[1.5rem] bg-white shadow-soft px-6 text-center">
+                    <div className="size-20 bg-green-50 rounded-full flex items-center justify-center mb-4">
+                        <span className="material-symbols-rounded text-4xl text-primary-dark">person_add</span>
+                    </div>
+                    <h3 className="text-xl font-bold text-text-main mb-2">Setup Your Profile</h3>
+                    <p className="text-gray-500 text-sm mb-6 max-w-[200px]">
+                        Please enter your Name and Birthday to see your personalized fortune.
+                    </p>
+                    <button 
+                        onClick={() => setIsSettingsOpen(true)}
+                        className="w-full py-4 rounded-xl font-bold bg-primary text-black shadow-lg shadow-primary/30 active:scale-95 transition-transform"
+                    >
+                        Configure Profile
+                    </button>
+                 </div>
+            ) : (
+                <>
+                {/* Disclaimer */}
+                <div className="flex justify-center">
+                    <div className="flex items-center gap-2 rounded-full bg-white px-4 py-1.5 shadow-sm ring-1 ring-black/5">
+                        <span className="material-symbols-rounded text-base text-primary-dark">auto_awesome</span>
+                        <p className="text-xs font-medium text-text-muted">Fortune for {state.userProfile.name}</p>
+                    </div>
+                </div>
+
+                {/* Main Fortune Card */}
+                <div className="relative overflow-hidden rounded-[1.5rem] bg-white shadow-soft transition-transform active:scale-[0.99]">
+                    <div className="absolute inset-0 bg-gradient-to-br from-primary/10 via-transparent to-transparent opacity-50"></div>
+                    <div className="relative p-6">
+                        <div className="mb-4 flex items-center justify-between">
+                            <h3 className="text-xl font-bold tracking-tight text-text-main">Overall</h3>
+                            <div className="flex gap-0.5 text-primary">
+                                {[1,2,3,4,5].map(i => (
+                                    <span key={i} className={`material-symbols-rounded text-[20px] ${i <= fortuneData.overall ? 'icon-filled' : 'opacity-30'}`}>star</span>
+                                ))}
+                            </div>
+                        </div>
+                        <p className="text-base font-medium leading-relaxed text-gray-600">
+                            {fortuneData.text}
+                        </p>
+                    </div>
+                    {/* Decoration */}
+                    <div className="absolute -bottom-10 -right-10 h-32 w-32 rounded-full bg-primary/20 blur-3xl"></div>
+                </div>
+
+                {/* Lucky Items Grid */}
+                <div className="flex flex-col gap-4">
+                    <h3 className="ml-1 text-lg font-bold text-text-main">Lucky Charms</h3>
+                    <div className="grid grid-cols-3 gap-3">
+                        {[
+                            { icon: 'diamond', label: 'Item', val: fortuneData.item, color: 'text-blue-500', bg: 'bg-blue-50' },
+                            { icon: 'palette', label: 'Color', val: fortuneData.color, color: 'text-green-600', bg: 'bg-green-50' },
+                            { icon: 'looks_6', label: 'Number', val: fortuneData.number, color: 'text-amber-500', bg: 'bg-amber-50' }
+                        ].map((item, i) => (
+                            <div key={i} className="flex flex-col items-center justify-center gap-2 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-black/5">
+                                <div className={`flex size-10 items-center justify-center rounded-full ${item.bg} ${item.color}`}>
+                                    <span className="material-symbols-rounded">{item.icon}</span>
+                                </div>
+                                <div className="text-center">
+                                    <p className="text-[10px] uppercase tracking-wider text-gray-400 font-bold">{item.label}</p>
+                                    <p className="font-bold text-text-main">{item.val}</p>
+                                </div>
+                            </div>
+                        ))}
+                    </div>
+                </div>
+
+                {/* Details Grid */}
+                <div className="flex flex-col gap-4">
+                    <h3 className="ml-1 text-lg font-bold text-text-main">Details</h3>
+                    <div className="grid grid-cols-2 gap-3">
+                        {[
+                            { label: 'Wealth', icon: 'monetization_on', score: fortuneData.wealth, color: 'text-gray-600', bg: 'bg-gray-100' },
+                            { label: 'Love', icon: 'favorite', score: fortuneData.love, color: 'text-pink-500', bg: 'bg-pink-50' },
+                            { label: 'Health', icon: 'health_and_safety', score: fortuneData.health, color: 'text-teal-600', bg: 'bg-teal-50' },
+                            { label: 'Career', icon: 'work', score: fortuneData.career, color: 'text-purple-600', bg: 'bg-purple-50' },
+                        ].map((item, i) => (
+                            <div key={i} className="flex flex-col justify-between rounded-2xl bg-white p-4 shadow-sm ring-1 ring-black/5">
+                                <div className="mb-3 flex items-start justify-between">
+                                    <div className={`flex size-8 items-center justify-center rounded-full ${item.bg}`}>
+                                        <span className={`material-symbols-rounded text-lg ${item.color}`}>{item.icon}</span>
+                                    </div>
+                                    <div className="flex items-center gap-0.5 text-primary">
+                                        <span className="text-xs font-bold text-text-main mr-1">{item.score}</span>
+                                        <span className="material-symbols-rounded icon-filled text-[14px]">star</span>
+                                    </div>
+                                </div>
+                                <p className="font-bold text-text-main">{item.label}</p>
+                            </div>
+                        ))}
+                    </div>
+                </div>
+                </>
+            )}
+        </main>
+
+        {/* Settings Modal */}
+        {isSettingsOpen && (
+        <div className="absolute inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-end sm:items-center justify-center">
+          <div className="bg-white w-full max-w-md rounded-t-[2rem] sm:rounded-[2rem] p-6 animate-slide-up shadow-2xl flex flex-col relative">
+             <div className="flex items-center justify-between mb-6">
+                 <h3 className="text-xl font-bold text-text-main">Fortune Settings</h3>
+                 <button onClick={() => setIsSettingsOpen(false)} className="p-2 rounded-full hover:bg-gray-100 transition-colors">
+                    <span className="material-symbols-rounded">close</span>
+                 </button>
+             </div>
+             
+             <div className="space-y-6 mb-8">
+                 <div>
+                    <label className="block text-sm font-bold text-gray-500 uppercase tracking-wider mb-2">Language</label>
+                    <div className="flex rounded-xl bg-gray-50 p-1">
+                        <button 
+                            onClick={() => setLanguage('ko')}
+                            className={`flex-1 py-3 rounded-lg text-sm font-bold transition-all ${language === 'ko' ? 'bg-white shadow-sm text-text-main' : 'text-gray-400'}`}
+                        >
+                            한국어
+                        </button>
+                        <button 
+                            onClick={() => setLanguage('en')}
+                            className={`flex-1 py-3 rounded-lg text-sm font-bold transition-all ${language === 'en' ? 'bg-white shadow-sm text-text-main' : 'text-gray-400'}`}
+                        >
+                            English
+                        </button>
+                    </div>
+                 </div>
+
+                 <div>
+                    <label className="block text-sm font-bold text-gray-500 uppercase tracking-wider mb-2">Your Name</label>
+                    <input 
+                        type="text" 
+                        placeholder="Enter your name" 
+                        className="w-full p-4 bg-gray-50 rounded-xl border-none focus:ring-2 focus:ring-primary font-bold text-text-main placeholder-gray-300"
+                        value={name}
+                        onChange={e => setName(e.target.value)}
+                    />
+                 </div>
+                 
+                 <div>
+                    <label className="block text-sm font-bold text-gray-500 uppercase tracking-wider mb-2">Date of Birth</label>
+                    <input 
+                        type="date" 
+                        className="w-full p-4 bg-gray-50 rounded-xl border-none focus:ring-2 focus:ring-primary font-bold text-text-main placeholder-gray-300"
+                        value={birthDate}
+                        onChange={e => setBirthDate(e.target.value)}
+                    />
+                 </div>
+             </div>
+             
+             <button 
+                onClick={handleSaveSettings}
+                className="w-full py-4 rounded-xl font-bold bg-primary text-black shadow-lg shadow-primary/30 active:scale-95 transition-transform"
+                disabled={!name || !birthDate}
+            >
+                Save Profile
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
+
+export default FortuneScreen;

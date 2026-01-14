@@ -1,0 +1,8 @@
+{
+  "name": "GreenDay Diary",
+  "description": "A beautiful, nature-inspired native-style diary application featuring calendar, schedule, notes, and fortune telling.",
+  "requestFramePermissions": [
+    "camera",
+    "microphone"
+  ]
+}

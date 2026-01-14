@@ -1,0 +1,66 @@
+export enum Tab {
+  Diary = 'diary',
+  Calendar = 'calendar',
+  Schedule = 'schedule',
+  Notes = 'notes',
+  Fortune = 'fortune'
+}
+
+export interface DiaryEntry {
+  id: string;
+  date: string; // ISO string YYYY-MM-DD
+  mood: string;
+  content: string;
+  images: string[]; // Array of Base64 strings, first is main
+}
+
+export interface ScheduleEvent {
+  id: string;
+  title: string;
+  date: string; // ISO string YYYY-MM-DD
+  time?: string; // Optional
+  color: string;
+  completed: boolean;
+  alarm?: {
+    offset: number; // minutes before event
+    type: 'sound' | 'vibrate';
+  };
+}
+
+export interface Note {
+  id: string;
+  title: string;
+  content: string;
+  createdAt: number; // Timestamp
+  pinned?: boolean;
+  color: string;
+}
+
+export interface UserProfile {
+  name: string;
+  birthDate: string; // YYYY-MM-DD
+  language: 'en' | 'ko';
+}
+
+export interface AppState {
+  diaryEntries: DiaryEntry[];
+  scheduleEvents: ScheduleEvent[];
+  notes: Note[];
+  userProfile: UserProfile;
+}
+
+export type AppContextType = {
+  state: AppState;
+  addDiaryEntry: (entry: DiaryEntry) => void;
+  getDiaryEntry: (date: string) => DiaryEntry | undefined;
+  deleteDiaryEntry: (date: string) => void;
+  addScheduleEvent: (event: ScheduleEvent) => void;
+  updateScheduleEvent: (event: ScheduleEvent) => void;
+  toggleScheduleEvent: (id: string) => void;
+  deleteScheduleEvent: (id: string) => void;
+  addNote: (note: Note) => void;
+  updateNote: (note: Note) => void;
+  deleteNote: (id: string) => void;
+  togglePinNote: (id: string) => void;
+  updateUserProfile: (profile: UserProfile) => void;
+};
