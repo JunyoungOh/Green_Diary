@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
 import {
   View,
   Text,
@@ -7,12 +7,238 @@ import {
   TextInput,
   Modal,
   StyleSheet,
+  FlatList,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 
 import { useApp } from '../context/AppContext';
 import { getFullDateString } from '../utils/dateUtils';
+
+const ITEM_HEIGHT = 44;
+const VISIBLE_ITEMS = 5;
+const PICKER_HEIGHT = ITEM_HEIGHT * VISIBLE_ITEMS;
+
+// Generate years from 1900 to current year
+const currentYear = new Date().getFullYear();
+const years = Array.from({ length: currentYear - 1900 + 1 }, (_, i) => 1900 + i);
+const months = Array.from({ length: 12 }, (_, i) => i + 1);
+
+const getDaysInMonth = (year: number, month: number) => {
+  return new Date(year, month, 0).getDate();
+};
+
+interface WheelPickerProps {
+  data: number[];
+  selectedValue: number;
+  onValueChange: (value: number) => void;
+  formatValue?: (value: number) => string;
+}
+
+const WheelPicker: React.FC<WheelPickerProps> = ({
+  data,
+  selectedValue,
+  onValueChange,
+  formatValue,
+}) => {
+  const flatListRef = useRef<FlatList>(null);
+  const [isScrolling, setIsScrolling] = useState(false);
+
+  const selectedIndex = data.indexOf(selectedValue);
+
+  useEffect(() => {
+    if (!isScrolling && flatListRef.current && selectedIndex >= 0) {
+      setTimeout(() => {
+        flatListRef.current?.scrollToIndex({
+          index: selectedIndex,
+          animated: false,
+          viewPosition: 0.5,
+        });
+      }, 100);
+    }
+  }, [selectedValue, selectedIndex, data]);
+
+  const handleScrollEnd = (event: any) => {
+    const offsetY = event.nativeEvent.contentOffset.y;
+    const index = Math.round(offsetY / ITEM_HEIGHT);
+    const clampedIndex = Math.max(0, Math.min(index, data.length - 1));
+    
+    if (data[clampedIndex] !== selectedValue) {
+      onValueChange(data[clampedIndex]);
+    }
+    setIsScrolling(false);
+  };
+
+  const renderItem = ({ item, index }: { item: number; index: number }) => {
+    const isSelected = item === selectedValue;
+    const displayValue = formatValue ? formatValue(item) : String(item);
+
+    return (
+      <View style={styles.wheelItem}>
+        <Text
+          style={[
+            styles.wheelItemText,
+            isSelected && styles.wheelItemTextSelected,
+          ]}
+        >
+          {displayValue}
+        </Text>
+      </View>
+    );
+  };
+
+  const getItemLayout = (_: any, index: number) => ({
+    length: ITEM_HEIGHT,
+    offset: ITEM_HEIGHT * index,
+    index,
+  });
+
+  return (
+    <View style={styles.wheelContainer}>
+      <View style={styles.wheelHighlight} />
+      <FlatList
+        ref={flatListRef}
+        data={data}
+        renderItem={renderItem}
+        keyExtractor={(item) => String(item)}
+        showsVerticalScrollIndicator={false}
+        snapToInterval={ITEM_HEIGHT}
+        decelerationRate="fast"
+        onScrollBeginDrag={() => setIsScrolling(true)}
+        onMomentumScrollEnd={handleScrollEnd}
+        onScrollEndDrag={(e) => {
+          // Handle case where user lifts finger without momentum
+          if (e.nativeEvent.velocity?.y === 0) {
+            handleScrollEnd(e);
+          }
+        }}
+        getItemLayout={getItemLayout}
+        contentContainerStyle={{
+          paddingVertical: ITEM_HEIGHT * 2,
+        }}
+        initialScrollIndex={selectedIndex >= 0 ? selectedIndex : 0}
+        onScrollToIndexFailed={() => {}}
+      />
+    </View>
+  );
+};
+
+interface DatePickerModalProps {
+  visible: boolean;
+  onClose: () => void;
+  onConfirm: (date: string) => void;
+  initialDate: string;
+}
+
+const DatePickerModal: React.FC<DatePickerModalProps> = ({
+  visible,
+  onClose,
+  onConfirm,
+  initialDate,
+}) => {
+  const parseDate = (dateStr: string) => {
+    if (dateStr && /^\d{4}-\d{2}-\d{2}$/.test(dateStr)) {
+      const [y, m, d] = dateStr.split('-').map(Number);
+      return { year: y, month: m, day: d };
+    }
+    return { year: 1990, month: 1, day: 1 };
+  };
+
+  const [selectedYear, setSelectedYear] = useState(parseDate(initialDate).year);
+  const [selectedMonth, setSelectedMonth] = useState(parseDate(initialDate).month);
+  const [selectedDay, setSelectedDay] = useState(parseDate(initialDate).day);
+
+  useEffect(() => {
+    if (visible) {
+      const parsed = parseDate(initialDate);
+      setSelectedYear(parsed.year);
+      setSelectedMonth(parsed.month);
+      setSelectedDay(parsed.day);
+    }
+  }, [visible, initialDate]);
+
+  const days = useMemo(() => {
+    const daysInMonth = getDaysInMonth(selectedYear, selectedMonth);
+    return Array.from({ length: daysInMonth }, (_, i) => i + 1);
+  }, [selectedYear, selectedMonth]);
+
+  // Adjust day if it exceeds the days in the new month
+  useEffect(() => {
+    const maxDay = getDaysInMonth(selectedYear, selectedMonth);
+    if (selectedDay > maxDay) {
+      setSelectedDay(maxDay);
+    }
+  }, [selectedYear, selectedMonth, selectedDay]);
+
+  const handleConfirm = () => {
+    const formattedDate = `${selectedYear}-${String(selectedMonth).padStart(2, '0')}-${String(selectedDay).padStart(2, '0')}`;
+    onConfirm(formattedDate);
+  };
+
+  return (
+    <Modal
+      visible={visible}
+      transparent
+      animationType="fade"
+      onRequestClose={onClose}
+    >
+      <View style={styles.datePickerOverlay}>
+        <View style={styles.datePickerContainer}>
+          <View style={styles.datePickerHeader}>
+            <Text style={styles.datePickerTitle}>생년월일 선택</Text>
+            <TouchableOpacity onPress={onClose}>
+              <MaterialCommunityIcons name="close" size={24} color="#6b7280" />
+            </TouchableOpacity>
+          </View>
+
+          <View style={styles.datePickerContent}>
+            <View style={styles.pickerColumn}>
+              <Text style={styles.pickerLabel}>년</Text>
+              <WheelPicker
+                data={years}
+                selectedValue={selectedYear}
+                onValueChange={setSelectedYear}
+              />
+            </View>
+            <View style={styles.pickerColumn}>
+              <Text style={styles.pickerLabel}>월</Text>
+              <WheelPicker
+                data={months}
+                selectedValue={selectedMonth}
+                onValueChange={setSelectedMonth}
+                formatValue={(v) => String(v).padStart(2, '0')}
+              />
+            </View>
+            <View style={styles.pickerColumn}>
+              <Text style={styles.pickerLabel}>일</Text>
+              <WheelPicker
+                data={days}
+                selectedValue={selectedDay}
+                onValueChange={setSelectedDay}
+                formatValue={(v) => String(v).padStart(2, '0')}
+              />
+            </View>
+          </View>
+
+          <View style={styles.datePickerFooter}>
+            <TouchableOpacity
+              style={styles.datePickerCancelBtn}
+              onPress={onClose}
+            >
+              <Text style={styles.datePickerCancelText}>취소</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={styles.datePickerConfirmBtn}
+              onPress={handleConfirm}
+            >
+              <Text style={styles.datePickerConfirmText}>확인</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </View>
+    </Modal>
+  );
+};
 
 // Simple seeded random to keep fortune consistent per day
 const seededRandom = (seed: string) => {
@@ -32,6 +258,7 @@ const FortuneScreen: React.FC = () => {
   const { state, updateUserProfile } = useApp();
   const [activeTab, setActiveTab] = useState<'today' | 'tomorrow'>('today');
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+  const [isDatePickerOpen, setIsDatePickerOpen] = useState(false);
 
   // Settings Form State
   const [name, setName] = useState('');
@@ -46,6 +273,12 @@ const FortuneScreen: React.FC = () => {
       setLanguage(state.userProfile.language || 'ko');
     }
   }, [isSettingsOpen, state.userProfile]);
+
+  const formatDisplayDate = (dateStr: string) => {
+    if (!dateStr || !/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return '';
+    const [year, month, day] = dateStr.split('-');
+    return `${year}년 ${parseInt(month)}월 ${parseInt(day)}일`;
+  };
 
   const targetDate = useMemo(() => {
     const d = new Date();
@@ -342,15 +575,36 @@ const FortuneScreen: React.FC = () => {
             {/* Birth Date */}
             <View style={styles.settingSection}>
               <Text style={styles.settingLabel}>Date of Birth</Text>
-              <TextInput
-                placeholder="YYYY-MM-DD"
-                placeholderTextColor="#d1d5db"
-                value={birthDate}
-                onChangeText={setBirthDate}
-                style={styles.settingInput}
-              />
+              <TouchableOpacity
+                onPress={() => setIsDatePickerOpen(true)}
+                style={styles.datePickerButton}
+              >
+                <Text
+                  style={[
+                    styles.datePickerButtonText,
+                    !birthDate && styles.datePickerButtonPlaceholder,
+                  ]}
+                >
+                  {birthDate ? formatDisplayDate(birthDate) : '생년월일을 선택하세요'}
+                </Text>
+                <MaterialCommunityIcons
+                  name="calendar"
+                  size={20}
+                  color="#6b7280"
+                />
+              </TouchableOpacity>
             </View>
           </ScrollView>
+
+          <DatePickerModal
+            visible={isDatePickerOpen}
+            onClose={() => setIsDatePickerOpen(false)}
+            onConfirm={(date) => {
+              setBirthDate(date);
+              setIsDatePickerOpen(false);
+            }}
+            initialDate={birthDate}
+          />
 
           <View style={styles.modalFooter}>
             <TouchableOpacity
@@ -720,6 +974,128 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: '700',
     color: '#1a1a1a',
+  },
+  datePickerButton: {
+    backgroundColor: '#f9fafb',
+    borderRadius: 12,
+    padding: 16,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  datePickerButtonText: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: '#1a1a1a',
+  },
+  datePickerButtonPlaceholder: {
+    color: '#d1d5db',
+    fontWeight: '500',
+  },
+  // Date Picker Modal Styles
+  datePickerOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0, 0, 0, 0.5)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 20,
+  },
+  datePickerContainer: {
+    backgroundColor: '#fff',
+    borderRadius: 20,
+    width: '100%',
+    maxWidth: 360,
+    overflow: 'hidden',
+  },
+  datePickerHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 20,
+    paddingVertical: 16,
+    borderBottomWidth: 1,
+    borderBottomColor: '#f3f4f6',
+  },
+  datePickerTitle: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: '#1a1a1a',
+  },
+  datePickerContent: {
+    flexDirection: 'row',
+    paddingHorizontal: 16,
+    paddingVertical: 20,
+  },
+  pickerColumn: {
+    flex: 1,
+    alignItems: 'center',
+  },
+  pickerLabel: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#9ca3af',
+    marginBottom: 8,
+  },
+  wheelContainer: {
+    height: PICKER_HEIGHT,
+    overflow: 'hidden',
+    position: 'relative',
+  },
+  wheelHighlight: {
+    position: 'absolute',
+    top: ITEM_HEIGHT * 2,
+    left: 4,
+    right: 4,
+    height: ITEM_HEIGHT,
+    backgroundColor: '#e7f3e7',
+    borderRadius: 8,
+    zIndex: -1,
+  },
+  wheelItem: {
+    height: ITEM_HEIGHT,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  wheelItemText: {
+    fontSize: 18,
+    color: '#9ca3af',
+    fontWeight: '500',
+  },
+  wheelItemTextSelected: {
+    fontSize: 20,
+    color: '#1a1a1a',
+    fontWeight: '700',
+  },
+  datePickerFooter: {
+    flexDirection: 'row',
+    padding: 16,
+    gap: 12,
+    borderTopWidth: 1,
+    borderTopColor: '#f3f4f6',
+  },
+  datePickerCancelBtn: {
+    flex: 1,
+    paddingVertical: 14,
+    borderRadius: 12,
+    backgroundColor: '#f3f4f6',
+    alignItems: 'center',
+  },
+  datePickerCancelText: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#6b7280',
+  },
+  datePickerConfirmBtn: {
+    flex: 1,
+    paddingVertical: 14,
+    borderRadius: 12,
+    backgroundColor: '#2BEE2B',
+    alignItems: 'center',
+  },
+  datePickerConfirmText: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: '#000',
   },
   modalFooter: {
     padding: 24,
