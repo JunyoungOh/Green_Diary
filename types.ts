@@ -3,7 +3,8 @@ export enum Tab {
   Calendar = 'calendar',
   Schedule = 'schedule',
   Notes = 'notes',
-  Fortune = 'fortune'
+  Fortune = 'fortune',
+  Settings = 'settings'
 }
 
 export interface DiaryEntry {
@@ -49,6 +50,12 @@ export interface AppState {
   userProfile: UserProfile;
 }
 
+export interface BackupData {
+  version: string;
+  exportedAt: string;
+  data: AppState;
+}
+
 export type AppContextType = {
   state: AppState;
   addDiaryEntry: (entry: DiaryEntry) => void;
@@ -63,4 +70,6 @@ export type AppContextType = {
   deleteNote: (id: string) => void;
   togglePinNote: (id: string) => void;
   updateUserProfile: (profile: UserProfile) => void;
+  exportData: () => BackupData;
+  importData: (backup: BackupData) => { success: boolean; message: string };
 };

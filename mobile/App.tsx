@@ -11,6 +11,7 @@ import CalendarScreen from './src/screens/CalendarScreen';
 import ScheduleScreen from './src/screens/ScheduleScreen';
 import NotesScreen from './src/screens/NotesScreen';
 import FortuneScreen from './src/screens/FortuneScreen';
+import SettingsScreen from './src/screens/SettingsScreen';
 
 const Tab = createBottomTabNavigator();
 
@@ -84,6 +85,15 @@ export default function App() {
               options={{
                 tabBarIcon: ({ color, size }) => (
                   <MaterialCommunityIcons name="auto-fix" size={28} color={color} />
+                ),
+              }}
+            />
+            <Tab.Screen
+              name="Settings"
+              component={SettingsScreen}
+              options={{
+                tabBarIcon: ({ color, size }) => (
+                  <MaterialCommunityIcons name="cog" size={28} color={color} />
                 ),
               }}
             />
