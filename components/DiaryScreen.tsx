@@ -1,7 +1,15 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { Filesystem, Directory, Encoding } from '@capacitor/filesystem';
 import { useApp } from '../context/AppContext';
 import { formatDateKey, getDayName, getMonthName } from '../utils/dateUtils';
 import { BackupData } from '../types';
+
+// Check if running in Capacitor native environment
+const isCapacitorNative = (): boolean => {
+  return typeof (window as any).Capacitor !== 'undefined' && 
+         (window as any).Capacitor.isNativePlatform && 
+         (window as any).Capacitor.isNativePlatform();
+};
 
 const DiaryScreen: React.FC = () => {
   const { getDiaryEntry, addDiaryEntry, state, exportData, importData } = useApp();
@@ -70,28 +78,58 @@ const DiaryScreen: React.FC = () => {
   // Backup functions
   const showBackupMessage = (type: 'success' | 'error', text: string) => {
     setBackupMessage({ type, text });
-    setTimeout(() => setBackupMessage(null), 3000);
+    // Give more time for success messages with path info
+    const timeout = type === 'success' ? 5000 : 3000;
+    setTimeout(() => setBackupMessage(null), timeout);
   };
 
-  const handleExport = () => {
+  const handleExport = async () => {
     try {
       const backup = exportData();
       const jsonString = JSON.stringify(backup, null, 2);
-      const blob = new Blob([jsonString], { type: 'application/json' });
-      const url = URL.createObjectURL(blob);
       
       const date = new Date().toISOString().split('T')[0];
       const filename = `greenday_backup_${date}.json`;
       
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = filename;
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-      URL.revokeObjectURL(url);
-      
-      showBackupMessage('success', '백업 파일이 다운로드되었습니다.');
+      if (isCapacitorNative()) {
+        // For Capacitor native apps, save to Documents directory
+        try {
+          // First, try to save to Downloads/Documents directory which persists after app deletion
+          const result = await Filesystem.writeFile({
+            path: `Download/${filename}`,
+            data: jsonString,
+            directory: Directory.ExternalStorage,
+            encoding: Encoding.UTF8,
+          });
+          
+          showBackupMessage('success', `백업 완료! 저장 위치: ${result.uri || 'Download/' + filename}`);
+        } catch (externalError) {
+          // Fallback to Documents directory if ExternalStorage fails
+          console.log('External storage failed, trying Documents:', externalError);
+          const result = await Filesystem.writeFile({
+            path: filename,
+            data: jsonString,
+            directory: Directory.Documents,
+            encoding: Encoding.UTF8,
+          });
+          
+          showBackupMessage('success', `백업 완료! 저장 위치: 문서/${filename}`);
+        }
+      } else {
+        // For web browsers, use standard download
+        const blob = new Blob([jsonString], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = filename;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        URL.revokeObjectURL(url);
+        
+        showBackupMessage('success', '백업 파일이 다운로드되었습니다.');
+      }
     } catch (error) {
       console.error('Export error:', error);
       showBackupMessage('error', '백업 파일 생성에 실패했습니다.');
@@ -139,30 +177,44 @@ const DiaryScreen: React.FC = () => {
 
   return (
     <div className="flex flex-col h-full bg-surface pb-24 overflow-y-auto no-scrollbar">
-      {/* Header */}
-      <header className="flex items-center justify-between p-6 pb-2 sticky top-0 z-10 bg-surface/95 backdrop-blur-sm">
-        {showBackup ? (
+      {/* Sticky Header including date section */}
+      <div className="sticky top-0 z-10 bg-surface/95 backdrop-blur-sm">
+        {/* Header Row */}
+        <header className="flex items-center justify-between p-6 pb-2">
+          {showBackup ? (
+            <button 
+              onClick={() => setShowBackup(false)}
+              className="flex size-10 items-center justify-center rounded-full hover:bg-black/5 transition-colors text-text-main"
+            >
+              <span className="material-symbols-rounded text-[28px]">arrow_back</span>
+            </button>
+          ) : (
+            <div className="size-10"></div>
+          )}
+          {/* Keyhole button for backup */}
           <button 
-            onClick={() => setShowBackup(false)}
-            className="flex size-10 items-center justify-center rounded-full hover:bg-black/5 transition-colors text-text-main"
+            onClick={() => setShowBackup(!showBackup)}
+            className={`flex size-10 items-center justify-center rounded-full transition-all duration-300 ${
+              showBackup 
+                ? 'bg-primary text-black shadow-md' 
+                : 'hover:bg-black/5 text-text-muted hover:text-text-main'
+            }`}
           >
-            <span className="material-symbols-rounded text-[28px]">arrow_back</span>
+            <span className="material-symbols-rounded text-[24px]">lock</span>
           </button>
-        ) : (
-          <div className="size-10"></div>
+        </header>
+
+        {/* Date Section - also sticky */}
+        {!showBackup && (
+          <div className="px-6 pt-0 pb-2 text-center animate-fade-in">
+            <p className="text-text-muted text-xs font-bold uppercase tracking-widest mb-2">Daily Entry</p>
+            <h1 className="font-serif text-[40px] leading-tight font-medium text-text-main tracking-tight">
+              {getDayName(today)},<br />
+              <span className="italic text-text-muted">{getMonthName(today)} {today.getDate()}</span>
+            </h1>
+          </div>
         )}
-        {/* Keyhole button for backup */}
-        <button 
-          onClick={() => setShowBackup(!showBackup)}
-          className={`flex size-10 items-center justify-center rounded-full transition-all duration-300 ${
-            showBackup 
-              ? 'bg-primary text-black shadow-md' 
-              : 'hover:bg-black/5 text-text-muted hover:text-text-main'
-          }`}
-        >
-          <span className="material-symbols-rounded text-[24px]">lock</span>
-        </button>
-      </header>
+      </div>
 
       {/* Hidden file input for backup import */}
       <input
@@ -189,7 +241,7 @@ const DiaryScreen: React.FC = () => {
       {showBackup ? (
         /* Backup Screen */
         <div className="px-6 space-y-6 pb-8">
-          <div className="pt-0 pb-4 text-center">
+          <div className="pt-4 pb-4 text-center">
             <h1 className="text-2xl font-bold text-gray-800">데이터 백업</h1>
             <p className="text-gray-500 mt-1">내보내기 및 복원</p>
           </div>
@@ -272,15 +324,6 @@ const DiaryScreen: React.FC = () => {
       ) : (
         /* Original Diary Content */
         <>
-          {/* Date */}
-          <div className="px-6 pt-0 pb-2 text-center animate-fade-in">
-            <p className="text-text-muted text-xs font-bold uppercase tracking-widest mb-2">Daily Entry</p>
-            <h1 className="font-serif text-[40px] leading-tight font-medium text-text-main tracking-tight">
-              {getDayName(today)},<br />
-              <span className="italic text-text-muted">{getMonthName(today)} {today.getDate()}</span>
-            </h1>
-          </div>
-
       {/* Mood Selector */}
       <div className="mt-8">
         <div className="px-6 mb-4">

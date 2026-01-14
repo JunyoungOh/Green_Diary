@@ -1,9 +1,86 @@
-import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
+import React, { createContext, useContext, useState, useEffect, useRef, ReactNode } from 'react';
 import { AppState, DiaryEntry, ScheduleEvent, Note, AppContextType, UserProfile, BackupData } from '../types';
 
 const BACKUP_VERSION = '1.0.0';
 
 const AppContext = createContext<AppContextType | undefined>(undefined);
+
+// Notification scheduling utilities
+const notificationTimers: Map<string, number> = new Map();
+
+const requestNotificationPermission = async (): Promise<boolean> => {
+  if (!('Notification' in window)) {
+    console.log('This browser does not support notifications');
+    return false;
+  }
+  
+  if (Notification.permission === 'granted') {
+    return true;
+  }
+  
+  if (Notification.permission !== 'denied') {
+    const permission = await Notification.requestPermission();
+    return permission === 'granted';
+  }
+  
+  return false;
+};
+
+const scheduleNotification = (event: ScheduleEvent) => {
+  if (!event.alarm || !event.time) return;
+  
+  // Clear existing timer for this event
+  const existingTimer = notificationTimers.get(event.id);
+  if (existingTimer) {
+    window.clearTimeout(existingTimer);
+    notificationTimers.delete(event.id);
+  }
+  
+  // Parse the event date and time
+  const [hours, minutes] = event.time.split(':').map(Number);
+  const eventDate = new Date(event.date);
+  eventDate.setHours(hours, minutes, 0, 0);
+  
+  // Calculate notification time (subtract offset minutes)
+  const notificationTime = new Date(eventDate.getTime() - event.alarm.offset * 60 * 1000);
+  const now = new Date();
+  const delay = notificationTime.getTime() - now.getTime();
+  
+  // Only schedule if the notification time is in the future
+  if (delay > 0) {
+    const timerId = window.setTimeout(async () => {
+      const hasPermission = await requestNotificationPermission();
+      if (hasPermission) {
+        const offsetText = event.alarm!.offset === 0 
+          ? '지금' 
+          : `${event.alarm!.offset}분 후`;
+        
+        new Notification('GreenDay 일정 알림', {
+          body: `${event.title} - ${offsetText} 시작`,
+          icon: '/favicon.ico',
+          tag: event.id,
+          requireInteraction: true,
+        });
+        
+        // Vibrate if supported and type is vibrate
+        if (event.alarm!.type === 'vibrate' && 'vibrate' in navigator) {
+          navigator.vibrate([200, 100, 200, 100, 200]);
+        }
+      }
+      notificationTimers.delete(event.id);
+    }, delay);
+    
+    notificationTimers.set(event.id, timerId);
+  }
+};
+
+const cancelNotification = (eventId: string) => {
+  const timerId = notificationTimers.get(eventId);
+  if (timerId) {
+    window.clearTimeout(timerId);
+    notificationTimers.delete(eventId);
+  }
+};
 
 const initialState: AppState = {
   diaryEntries: [],
@@ -29,10 +106,33 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       return initialState;
     }
   });
+  
+  const isInitialMount = useRef(true);
 
   useEffect(() => {
     localStorage.setItem('greenDayData', JSON.stringify(state));
   }, [state]);
+  
+  // Schedule all notifications on initial load
+  useEffect(() => {
+    if (isInitialMount.current) {
+      isInitialMount.current = false;
+      
+      // Request permission and schedule existing alarms
+      const setupNotifications = async () => {
+        const hasPermission = await requestNotificationPermission();
+        if (hasPermission) {
+          state.scheduleEvents.forEach(event => {
+            if (!event.completed && event.alarm && event.time) {
+              scheduleNotification(event);
+            }
+          });
+        }
+      };
+      
+      setupNotifications();
+    }
+  }, []);
 
   const addDiaryEntry = (entry: DiaryEntry) => {
     setState(prev => {
@@ -55,6 +155,10 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
 
   const addScheduleEvent = (event: ScheduleEvent) => {
     setState(prev => ({ ...prev, scheduleEvents: [...prev.scheduleEvents, event] }));
+    // Schedule notification if alarm is set
+    if (event.alarm && event.time && !event.completed) {
+      scheduleNotification(event);
+    }
   };
 
   const updateScheduleEvent = (event: ScheduleEvent) => {
@@ -62,18 +166,36 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       ...prev,
       scheduleEvents: prev.scheduleEvents.map(e => e.id === event.id ? event : e)
     }));
+    // Reschedule notification
+    cancelNotification(event.id);
+    if (event.alarm && event.time && !event.completed) {
+      scheduleNotification(event);
+    }
   };
 
   const toggleScheduleEvent = (id: string) => {
-    setState(prev => ({
-      ...prev,
-      scheduleEvents: prev.scheduleEvents.map(e => 
-        e.id === id ? { ...e, completed: !e.completed } : e
-      )
-    }));
+    setState(prev => {
+      const updatedEvents = prev.scheduleEvents.map(e => {
+        if (e.id === id) {
+          const updated = { ...e, completed: !e.completed };
+          // Cancel notification if event is being marked complete
+          if (updated.completed) {
+            cancelNotification(id);
+          } else if (updated.alarm && updated.time) {
+            // Reschedule if uncompleting
+            scheduleNotification(updated);
+          }
+          return updated;
+        }
+        return e;
+      });
+      return { ...prev, scheduleEvents: updatedEvents };
+    });
   };
 
   const deleteScheduleEvent = (id: string) => {
+    // Cancel any scheduled notification
+    cancelNotification(id);
     setState(prev => ({
       ...prev,
       scheduleEvents: prev.scheduleEvents.filter(e => e.id !== id)

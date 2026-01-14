@@ -215,6 +215,67 @@ const seededRandom = (seed: string) => {
   }
 }
 
+// Translation strings
+const translations = {
+  ko: {
+    today: '오늘',
+    tomorrow: '내일',
+    setupProfile: '프로필 설정',
+    setupProfileDesc: '맞춤 운세를 보려면 이름과 생년월일을 입력해주세요.',
+    configureProfile: '프로필 설정하기',
+    fortuneFor: '운세 대상:',
+    overall: '종합 운세',
+    luckyCharms: '행운의 아이템',
+    details: '세부 운세',
+    item: '물건',
+    color: '색상',
+    number: '숫자',
+    wealth: '재물운',
+    love: '애정운',
+    health: '건강운',
+    career: '직장운',
+    fortuneSettings: '운세 설정',
+    language: '언어',
+    yourName: '이름',
+    enterName: '이름을 입력하세요',
+    dateOfBirth: '생년월일',
+    selectBirthDate: '생년월일을 선택하세요',
+    saveProfile: '프로필 저장',
+    // Lucky items translations
+    items: { Mirror: '거울', Pen: '펜', Coin: '동전', Ring: '반지', Book: '책', Key: '열쇠', Watch: '시계', Crystal: '수정' },
+    colors: { Green: '초록', Blue: '파랑', Red: '빨강', Gold: '금색', Silver: '은색', White: '흰색', Purple: '보라', Teal: '청록' },
+    numbers: { One: '1', Three: '3', Seven: '7', Nine: '9', Eleven: '11', Twenty: '20', Five: '5' },
+  },
+  en: {
+    today: 'Today',
+    tomorrow: 'Tomorrow',
+    setupProfile: 'Setup Your Profile',
+    setupProfileDesc: 'Please enter your Name and Birthday to see your personalized fortune.',
+    configureProfile: 'Configure Profile',
+    fortuneFor: 'Fortune for',
+    overall: 'Overall',
+    luckyCharms: 'Lucky Charms',
+    details: 'Details',
+    item: 'Item',
+    color: 'Color',
+    number: 'Number',
+    wealth: 'Wealth',
+    love: 'Love',
+    health: 'Health',
+    career: 'Career',
+    fortuneSettings: 'Fortune Settings',
+    language: 'Language',
+    yourName: 'Your Name',
+    enterName: 'Enter your name',
+    dateOfBirth: 'Date of Birth',
+    selectBirthDate: 'Select your birth date',
+    saveProfile: 'Save Profile',
+    items: { Mirror: 'Mirror', Pen: 'Pen', Coin: 'Coin', Ring: 'Ring', Book: 'Book', Key: 'Key', Watch: 'Watch', Crystal: 'Crystal' },
+    colors: { Green: 'Green', Blue: 'Blue', Red: 'Red', Gold: 'Gold', Silver: 'Silver', White: 'White', Purple: 'Purple', Teal: 'Teal' },
+    numbers: { One: 'One', Three: 'Three', Seven: 'Seven', Nine: 'Nine', Eleven: 'Eleven', Twenty: 'Twenty', Five: 'Five' },
+  }
+};
+
 const FortuneScreen: React.FC = () => {
   const { state, updateUserProfile } = useApp();
   const [activeTab, setActiveTab] = useState<'today' | 'tomorrow'>('today');
@@ -225,6 +286,9 @@ const FortuneScreen: React.FC = () => {
   const [name, setName] = useState('');
   const [birthDate, setBirthDate] = useState('');
   const [language, setLanguage] = useState<'en' | 'ko'>('ko');
+  
+  // Get translations based on current language
+  const t = translations[state.userProfile.language || 'ko'];
 
   // Load existing profile into form when settings open
   useEffect(() => {
@@ -251,15 +315,16 @@ const FortuneScreen: React.FC = () => {
 
   const fortuneData = useMemo(() => {
     const { name, birthDate, language } = state.userProfile;
+    const currentT = translations[language || 'ko'];
     
     // Seed combines Date + Name + BirthDate
     // If name/birthdate is missing, it falls back to just the date (generic fortune)
     const seedString = `${targetDate.toDateString()}-${name}-${birthDate}`;
     const rng = seededRandom(seedString);
     
-    const items = ['Mirror', 'Pen', 'Coin', 'Ring', 'Book', 'Key', 'Watch', 'Crystal'];
-    const colors = ['Green', 'Blue', 'Red', 'Gold', 'Silver', 'White', 'Purple', 'Teal'];
-    const numbers = ['One', 'Three', 'Seven', 'Nine', 'Eleven', 'Twenty', 'Five'];
+    const itemKeys = ['Mirror', 'Pen', 'Coin', 'Ring', 'Book', 'Key', 'Watch', 'Crystal'] as const;
+    const colorKeys = ['Green', 'Blue', 'Red', 'Gold', 'Silver', 'White', 'Purple', 'Teal'] as const;
+    const numberKeys = ['One', 'Three', 'Seven', 'Nine', 'Eleven', 'Twenty', 'Five'] as const;
     
     // Personalized Texts based on randomness
     const textsEN = [
@@ -285,13 +350,17 @@ const FortuneScreen: React.FC = () => {
     ];
 
     const selectedTexts = language === 'ko' ? textsKO : textsEN;
+    
+    const selectedItem = itemKeys[Math.floor(rng() * itemKeys.length)];
+    const selectedColor = colorKeys[Math.floor(rng() * colorKeys.length)];
+    const selectedNumber = numberKeys[Math.floor(rng() * numberKeys.length)];
 
     return {
       overall: Math.floor(rng() * 3) + 3, // 3 to 5 stars
       text: selectedTexts[Math.floor(rng() * selectedTexts.length)],
-      item: items[Math.floor(rng() * items.length)],
-      color: colors[Math.floor(rng() * colors.length)],
-      number: numbers[Math.floor(rng() * numbers.length)],
+      item: currentT.items[selectedItem],
+      color: currentT.colors[selectedColor],
+      number: currentT.numbers[selectedNumber],
       wealth: (rng() * 2 + 3).toFixed(1),
       love: (rng() * 2 + 3).toFixed(1),
       health: (rng() * 2 + 3).toFixed(1),
@@ -307,7 +376,7 @@ const FortuneScreen: React.FC = () => {
   const hasProfile = !!state.userProfile.name && !!state.userProfile.birthDate;
 
   return (
-    <div className="flex flex-col h-full bg-[#f6f8f6] pb-24 overflow-y-auto no-scrollbar relative">
+    <div className="flex flex-col h-full bg-[#f6f8f6] pb-32 overflow-y-auto no-scrollbar relative">
        {/* Header */}
        <header className="sticky top-0 z-30 flex items-center justify-between bg-[#f6f8f6]/95 px-4 pb-2 pt-6 backdrop-blur-md">
             <button className="flex size-10 shrink-0 items-center justify-center rounded-full text-text-main transition-colors hover:bg-black/5 opacity-0 pointer-events-none">
@@ -331,13 +400,13 @@ const FortuneScreen: React.FC = () => {
                     onClick={() => setActiveTab('today')}
                     className={`flex-1 rounded-full text-sm font-bold h-full transition-all ${activeTab === 'today' ? 'bg-primary text-black shadow-sm' : 'text-text-muted hover:text-text-main'}`}
                 >
-                    Today
+                    {t.today}
                 </button>
                 <button 
                      onClick={() => setActiveTab('tomorrow')}
                      className={`flex-1 rounded-full text-sm font-bold h-full transition-all ${activeTab === 'tomorrow' ? 'bg-primary text-black shadow-sm' : 'text-text-muted hover:text-text-main'}`}
                 >
-                    Tomorrow
+                    {t.tomorrow}
                 </button>
             </div>
 
@@ -346,15 +415,15 @@ const FortuneScreen: React.FC = () => {
                     <div className="size-20 bg-green-50 rounded-full flex items-center justify-center mb-4">
                         <span className="material-symbols-rounded text-4xl text-primary-dark">person_add</span>
                     </div>
-                    <h3 className="text-xl font-bold text-text-main mb-2">Setup Your Profile</h3>
+                    <h3 className="text-xl font-bold text-text-main mb-2">{t.setupProfile}</h3>
                     <p className="text-gray-500 text-sm mb-6 max-w-[200px]">
-                        Please enter your Name and Birthday to see your personalized fortune.
+                        {t.setupProfileDesc}
                     </p>
                     <button 
                         onClick={() => setIsSettingsOpen(true)}
                         className="w-full py-4 rounded-xl font-bold bg-primary text-black shadow-lg shadow-primary/30 active:scale-95 transition-transform"
                     >
-                        Configure Profile
+                        {t.configureProfile}
                     </button>
                  </div>
             ) : (
@@ -363,7 +432,7 @@ const FortuneScreen: React.FC = () => {
                 <div className="flex justify-center">
                     <div className="flex items-center gap-2 rounded-full bg-white px-4 py-1.5 shadow-sm ring-1 ring-black/5">
                         <span className="material-symbols-rounded text-base text-primary-dark">auto_awesome</span>
-                        <p className="text-xs font-medium text-text-muted">Fortune for {state.userProfile.name}</p>
+                        <p className="text-xs font-medium text-text-muted">{t.fortuneFor} {state.userProfile.name}</p>
                     </div>
                 </div>
 
@@ -372,7 +441,7 @@ const FortuneScreen: React.FC = () => {
                     <div className="absolute inset-0 bg-gradient-to-br from-primary/10 via-transparent to-transparent opacity-50"></div>
                     <div className="relative p-6">
                         <div className="mb-4 flex items-center justify-between">
-                            <h3 className="text-xl font-bold tracking-tight text-text-main">Overall</h3>
+                            <h3 className="text-xl font-bold tracking-tight text-text-main">{t.overall}</h3>
                             <div className="flex gap-0.5 text-primary">
                                 {[1,2,3,4,5].map(i => (
                                     <span key={i} className={`material-symbols-rounded text-[20px] ${i <= fortuneData.overall ? 'icon-filled' : 'opacity-30'}`}>star</span>
@@ -389,12 +458,12 @@ const FortuneScreen: React.FC = () => {
 
                 {/* Lucky Items Grid */}
                 <div className="flex flex-col gap-4">
-                    <h3 className="ml-1 text-lg font-bold text-text-main">Lucky Charms</h3>
+                    <h3 className="ml-1 text-lg font-bold text-text-main">{t.luckyCharms}</h3>
                     <div className="grid grid-cols-3 gap-3">
                         {[
-                            { icon: 'diamond', label: 'Item', val: fortuneData.item, color: 'text-blue-500', bg: 'bg-blue-50' },
-                            { icon: 'palette', label: 'Color', val: fortuneData.color, color: 'text-green-600', bg: 'bg-green-50' },
-                            { icon: 'looks_6', label: 'Number', val: fortuneData.number, color: 'text-amber-500', bg: 'bg-amber-50' }
+                            { icon: 'diamond', label: t.item, val: fortuneData.item, color: 'text-blue-500', bg: 'bg-blue-50' },
+                            { icon: 'palette', label: t.color, val: fortuneData.color, color: 'text-green-600', bg: 'bg-green-50' },
+                            { icon: 'looks_6', label: t.number, val: fortuneData.number, color: 'text-amber-500', bg: 'bg-amber-50' }
                         ].map((item, i) => (
                             <div key={i} className="flex flex-col items-center justify-center gap-2 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-black/5">
                                 <div className={`flex size-10 items-center justify-center rounded-full ${item.bg} ${item.color}`}>
@@ -410,14 +479,14 @@ const FortuneScreen: React.FC = () => {
                 </div>
 
                 {/* Details Grid */}
-                <div className="flex flex-col gap-4">
-                    <h3 className="ml-1 text-lg font-bold text-text-main">Details</h3>
+                <div className="flex flex-col gap-4 pb-4">
+                    <h3 className="ml-1 text-lg font-bold text-text-main">{t.details}</h3>
                     <div className="grid grid-cols-2 gap-3">
                         {[
-                            { label: 'Wealth', icon: 'monetization_on', score: fortuneData.wealth, color: 'text-gray-600', bg: 'bg-gray-100' },
-                            { label: 'Love', icon: 'favorite', score: fortuneData.love, color: 'text-pink-500', bg: 'bg-pink-50' },
-                            { label: 'Health', icon: 'health_and_safety', score: fortuneData.health, color: 'text-teal-600', bg: 'bg-teal-50' },
-                            { label: 'Career', icon: 'work', score: fortuneData.career, color: 'text-purple-600', bg: 'bg-purple-50' },
+                            { label: t.wealth, icon: 'monetization_on', score: fortuneData.wealth, color: 'text-gray-600', bg: 'bg-gray-100' },
+                            { label: t.love, icon: 'favorite', score: fortuneData.love, color: 'text-pink-500', bg: 'bg-pink-50' },
+                            { label: t.health, icon: 'health_and_safety', score: fortuneData.health, color: 'text-teal-600', bg: 'bg-teal-50' },
+                            { label: t.career, icon: 'work', score: fortuneData.career, color: 'text-purple-600', bg: 'bg-purple-50' },
                         ].map((item, i) => (
                             <div key={i} className="flex flex-col justify-between rounded-2xl bg-white p-4 shadow-sm ring-1 ring-black/5">
                                 <div className="mb-3 flex items-start justify-between">
@@ -443,7 +512,7 @@ const FortuneScreen: React.FC = () => {
         <div className="absolute inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-end sm:items-center justify-center">
           <div className="bg-white w-full max-w-md rounded-t-[2rem] sm:rounded-[2rem] p-6 animate-slide-up shadow-2xl flex flex-col relative">
              <div className="flex items-center justify-between mb-6">
-                 <h3 className="text-xl font-bold text-text-main">Fortune Settings</h3>
+                 <h3 className="text-xl font-bold text-text-main">{t.fortuneSettings}</h3>
                  <button onClick={() => setIsSettingsOpen(false)} className="p-2 rounded-full hover:bg-gray-100 transition-colors">
                     <span className="material-symbols-rounded">close</span>
                  </button>
@@ -451,7 +520,7 @@ const FortuneScreen: React.FC = () => {
              
              <div className="space-y-6 mb-8">
                  <div>
-                    <label className="block text-sm font-bold text-gray-500 uppercase tracking-wider mb-2">Language</label>
+                    <label className="block text-sm font-bold text-gray-500 uppercase tracking-wider mb-2">{t.language}</label>
                     <div className="flex rounded-xl bg-gray-50 p-1">
                         <button 
                             onClick={() => setLanguage('ko')}
@@ -469,10 +538,10 @@ const FortuneScreen: React.FC = () => {
                  </div>
 
                  <div>
-                    <label className="block text-sm font-bold text-gray-500 uppercase tracking-wider mb-2">Your Name</label>
+                    <label className="block text-sm font-bold text-gray-500 uppercase tracking-wider mb-2">{t.yourName}</label>
                     <input 
                         type="text" 
-                        placeholder="Enter your name" 
+                        placeholder={t.enterName}
                         className="w-full p-4 bg-gray-50 rounded-xl border-none focus:ring-2 focus:ring-primary font-bold text-text-main placeholder-gray-300"
                         value={name}
                         onChange={e => setName(e.target.value)}
@@ -480,14 +549,14 @@ const FortuneScreen: React.FC = () => {
                  </div>
                  
                  <div>
-                    <label className="block text-sm font-bold text-gray-500 uppercase tracking-wider mb-2">Date of Birth</label>
+                    <label className="block text-sm font-bold text-gray-500 uppercase tracking-wider mb-2">{t.dateOfBirth}</label>
                     <button
                         type="button"
                         onClick={() => setIsDatePickerOpen(true)}
                         className="w-full p-4 bg-gray-50 rounded-xl border-none text-left flex items-center justify-between hover:bg-gray-100 transition-colors"
                     >
                         <span className={`font-bold ${birthDate ? 'text-text-main' : 'text-gray-300'}`}>
-                            {birthDate ? formatDisplayDate(birthDate) : '생년월일을 선택하세요'}
+                            {birthDate ? formatDisplayDate(birthDate) : t.selectBirthDate}
                         </span>
                         <span className="material-symbols-rounded text-gray-400">calendar_month</span>
                     </button>
@@ -509,7 +578,7 @@ const FortuneScreen: React.FC = () => {
                 className="w-full py-4 rounded-xl font-bold bg-primary text-black shadow-lg shadow-primary/30 active:scale-95 transition-transform"
                 disabled={!name || !birthDate}
             >
-                Save Profile
+                {t.saveProfile}
             </button>
           </div>
         </div>

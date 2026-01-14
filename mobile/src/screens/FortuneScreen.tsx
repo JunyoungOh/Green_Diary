@@ -254,6 +254,66 @@ const seededRandom = (seed: string) => {
   };
 };
 
+// Translation strings
+const translations = {
+  ko: {
+    today: '오늘',
+    tomorrow: '내일',
+    setupProfile: '프로필 설정',
+    setupProfileDesc: '맞춤 운세를 보려면 이름과 생년월일을 입력해주세요.',
+    configureProfile: '프로필 설정하기',
+    fortuneFor: '운세 대상:',
+    overall: '종합 운세',
+    luckyCharms: '행운의 아이템',
+    details: '세부 운세',
+    item: '물건',
+    color: '색상',
+    number: '숫자',
+    wealth: '재물운',
+    love: '애정운',
+    health: '건강운',
+    career: '직장운',
+    fortuneSettings: '운세 설정',
+    language: '언어',
+    yourName: '이름',
+    enterName: '이름을 입력하세요',
+    dateOfBirth: '생년월일',
+    selectBirthDate: '생년월일을 선택하세요',
+    saveProfile: '프로필 저장',
+    items: { Mirror: '거울', Pen: '펜', Coin: '동전', Ring: '반지', Book: '책', Key: '열쇠', Watch: '시계', Crystal: '수정' } as Record<string, string>,
+    colors: { Green: '초록', Blue: '파랑', Red: '빨강', Gold: '금색', Silver: '은색', White: '흰색', Purple: '보라', Teal: '청록' } as Record<string, string>,
+    numbers: { One: '1', Three: '3', Seven: '7', Nine: '9', Eleven: '11', Twenty: '20', Five: '5' } as Record<string, string>,
+  },
+  en: {
+    today: 'Today',
+    tomorrow: 'Tomorrow',
+    setupProfile: 'Setup Your Profile',
+    setupProfileDesc: 'Please enter your Name and Birthday to see your personalized fortune.',
+    configureProfile: 'Configure Profile',
+    fortuneFor: 'Fortune for',
+    overall: 'Overall',
+    luckyCharms: 'Lucky Charms',
+    details: 'Details',
+    item: 'Item',
+    color: 'Color',
+    number: 'Number',
+    wealth: 'Wealth',
+    love: 'Love',
+    health: 'Health',
+    career: 'Career',
+    fortuneSettings: 'Fortune Settings',
+    language: 'Language',
+    yourName: 'Your Name',
+    enterName: 'Enter your name',
+    dateOfBirth: 'Date of Birth',
+    selectBirthDate: 'Select your birth date',
+    saveProfile: 'Save Profile',
+    items: { Mirror: 'Mirror', Pen: 'Pen', Coin: 'Coin', Ring: 'Ring', Book: 'Book', Key: 'Key', Watch: 'Watch', Crystal: 'Crystal' } as Record<string, string>,
+    colors: { Green: 'Green', Blue: 'Blue', Red: 'Red', Gold: 'Gold', Silver: 'Silver', White: 'White', Purple: 'Purple', Teal: 'Teal' } as Record<string, string>,
+    numbers: { One: 'One', Three: 'Three', Seven: 'Seven', Nine: 'Nine', Eleven: 'Eleven', Twenty: 'Twenty', Five: 'Five' } as Record<string, string>,
+  }
+};
+
 const FortuneScreen: React.FC = () => {
   const { state, updateUserProfile } = useApp();
   const [activeTab, setActiveTab] = useState<'today' | 'tomorrow'>('today');
@@ -264,6 +324,9 @@ const FortuneScreen: React.FC = () => {
   const [name, setName] = useState('');
   const [birthDate, setBirthDate] = useState('');
   const [language, setLanguage] = useState<'en' | 'ko'>('ko');
+
+  // Get translations based on current language
+  const t = translations[state.userProfile.language || 'ko'];
 
   // Load existing profile into form when settings open
   useEffect(() => {
@@ -290,13 +353,14 @@ const FortuneScreen: React.FC = () => {
 
   const fortuneData = useMemo(() => {
     const { name, birthDate, language } = state.userProfile;
+    const currentT = translations[language || 'ko'];
 
     const seedString = `${targetDate.toDateString()}-${name}-${birthDate}`;
     const rng = seededRandom(seedString);
 
-    const items = ['Mirror', 'Pen', 'Coin', 'Ring', 'Book', 'Key', 'Watch', 'Crystal'];
-    const colors = ['Green', 'Blue', 'Red', 'Gold', 'Silver', 'White', 'Purple', 'Teal'];
-    const numbers = ['One', 'Three', 'Seven', 'Nine', 'Eleven', 'Twenty', 'Five'];
+    const itemKeys = ['Mirror', 'Pen', 'Coin', 'Ring', 'Book', 'Key', 'Watch', 'Crystal'];
+    const colorKeys = ['Green', 'Blue', 'Red', 'Gold', 'Silver', 'White', 'Purple', 'Teal'];
+    const numberKeys = ['One', 'Three', 'Seven', 'Nine', 'Eleven', 'Twenty', 'Five'];
 
     const textsEN = [
       'Great things are coming your way. Be prepared for a pleasant surprise.',
@@ -321,13 +385,17 @@ const FortuneScreen: React.FC = () => {
     ];
 
     const selectedTexts = language === 'ko' ? textsKO : textsEN;
+    
+    const selectedItem = itemKeys[Math.floor(rng() * itemKeys.length)];
+    const selectedColor = colorKeys[Math.floor(rng() * colorKeys.length)];
+    const selectedNumber = numberKeys[Math.floor(rng() * numberKeys.length)];
 
     return {
       overall: Math.floor(rng() * 3) + 3,
       text: selectedTexts[Math.floor(rng() * selectedTexts.length)],
-      item: items[Math.floor(rng() * items.length)],
-      color: colors[Math.floor(rng() * colors.length)],
-      number: numbers[Math.floor(rng() * numbers.length)],
+      item: currentT.items[selectedItem],
+      color: currentT.colors[selectedColor],
+      number: currentT.numbers[selectedNumber],
       wealth: (rng() * 2 + 3).toFixed(1),
       love: (rng() * 2 + 3).toFixed(1),
       health: (rng() * 2 + 3).toFixed(1),
@@ -343,16 +411,16 @@ const FortuneScreen: React.FC = () => {
   const hasProfile = !!state.userProfile.name && !!state.userProfile.birthDate;
 
   const luckyCharms = [
-    { icon: 'diamond-stone', label: 'Item', val: fortuneData.item, color: '#3b82f6', bg: '#eff6ff' },
-    { icon: 'palette', label: 'Color', val: fortuneData.color, color: '#16a34a', bg: '#f0fdf4' },
-    { icon: 'numeric', label: 'Number', val: fortuneData.number, color: '#f59e0b', bg: '#fffbeb' },
+    { icon: 'diamond-stone', label: t.item, val: fortuneData.item, color: '#3b82f6', bg: '#eff6ff' },
+    { icon: 'palette', label: t.color, val: fortuneData.color, color: '#16a34a', bg: '#f0fdf4' },
+    { icon: 'numeric', label: t.number, val: fortuneData.number, color: '#f59e0b', bg: '#fffbeb' },
   ];
 
   const details = [
-    { label: 'Wealth', icon: 'cash', score: fortuneData.wealth, color: '#4b5563', bg: '#f3f4f6' },
-    { label: 'Love', icon: 'heart', score: fortuneData.love, color: '#ec4899', bg: '#fdf2f8' },
-    { label: 'Health', icon: 'shield-check', score: fortuneData.health, color: '#14b8a6', bg: '#f0fdfa' },
-    { label: 'Career', icon: 'briefcase', score: fortuneData.career, color: '#8b5cf6', bg: '#faf5ff' },
+    { label: t.wealth, icon: 'cash', score: fortuneData.wealth, color: '#4b5563', bg: '#f3f4f6' },
+    { label: t.love, icon: 'heart', score: fortuneData.love, color: '#ec4899', bg: '#fdf2f8' },
+    { label: t.health, icon: 'shield-check', score: fortuneData.health, color: '#14b8a6', bg: '#f0fdfa' },
+    { label: t.career, icon: 'briefcase', score: fortuneData.career, color: '#8b5cf6', bg: '#faf5ff' },
   ];
 
   return (
@@ -389,7 +457,7 @@ const FortuneScreen: React.FC = () => {
                 activeTab === 'today' && styles.toggleTextActive,
               ]}
             >
-              Today
+              {t.today}
             </Text>
           </TouchableOpacity>
           <TouchableOpacity
@@ -405,7 +473,7 @@ const FortuneScreen: React.FC = () => {
                 activeTab === 'tomorrow' && styles.toggleTextActive,
               ]}
             >
-              Tomorrow
+              {t.tomorrow}
             </Text>
           </TouchableOpacity>
         </View>
@@ -415,15 +483,15 @@ const FortuneScreen: React.FC = () => {
             <View style={styles.setupIcon}>
               <MaterialCommunityIcons name="account-plus" size={40} color="#15803d" />
             </View>
-            <Text style={styles.setupTitle}>Setup Your Profile</Text>
+            <Text style={styles.setupTitle}>{t.setupProfile}</Text>
             <Text style={styles.setupSubtitle}>
-              Please enter your Name and Birthday to see your personalized fortune.
+              {t.setupProfileDesc}
             </Text>
             <TouchableOpacity
               onPress={() => setIsSettingsOpen(true)}
               style={styles.setupButton}
             >
-              <Text style={styles.setupButtonText}>Configure Profile</Text>
+              <Text style={styles.setupButtonText}>{t.configureProfile}</Text>
             </TouchableOpacity>
           </View>
         ) : (
@@ -433,7 +501,7 @@ const FortuneScreen: React.FC = () => {
               <View style={styles.disclaimer}>
                 <MaterialCommunityIcons name="auto-fix" size={16} color="#15803d" />
                 <Text style={styles.disclaimerText}>
-                  Fortune for {state.userProfile.name}
+                  {t.fortuneFor} {state.userProfile.name}
                 </Text>
               </View>
             </View>
@@ -442,7 +510,7 @@ const FortuneScreen: React.FC = () => {
             <View style={styles.fortuneCard}>
               <View style={styles.fortuneGlow} />
               <View style={styles.fortuneHeader}>
-                <Text style={styles.fortuneTitle}>Overall</Text>
+                <Text style={styles.fortuneTitle}>{t.overall}</Text>
                 <View style={styles.starsContainer}>
                   {[1, 2, 3, 4, 5].map((i) => (
                     <MaterialCommunityIcons
@@ -460,7 +528,7 @@ const FortuneScreen: React.FC = () => {
 
             {/* Lucky Items Grid */}
             <View style={styles.section}>
-              <Text style={styles.sectionTitle}>Lucky Charms</Text>
+              <Text style={styles.sectionTitle}>{t.luckyCharms}</Text>
               <View style={styles.charmsGrid}>
                 {luckyCharms.map((item, i) => (
                   <View key={i} style={styles.charmCard}>
@@ -479,8 +547,8 @@ const FortuneScreen: React.FC = () => {
             </View>
 
             {/* Details Grid */}
-            <View style={styles.section}>
-              <Text style={styles.sectionTitle}>Details</Text>
+            <View style={[styles.section, { paddingBottom: 20 }]}>
+              <Text style={styles.sectionTitle}>{t.details}</Text>
               <View style={styles.detailsGrid}>
                 {details.map((item, i) => (
                   <View key={i} style={styles.detailCard}>
@@ -514,7 +582,7 @@ const FortuneScreen: React.FC = () => {
       >
         <SafeAreaView style={styles.modalContainer}>
           <View style={styles.modalHeader}>
-            <Text style={styles.modalTitle}>Fortune Settings</Text>
+            <Text style={styles.modalTitle}>{t.fortuneSettings}</Text>
             <TouchableOpacity onPress={() => setIsSettingsOpen(false)}>
               <MaterialCommunityIcons name="close" size={24} color="#1a1a1a" />
             </TouchableOpacity>
@@ -523,7 +591,7 @@ const FortuneScreen: React.FC = () => {
           <ScrollView style={styles.modalContent}>
             {/* Language */}
             <View style={styles.settingSection}>
-              <Text style={styles.settingLabel}>Language</Text>
+              <Text style={styles.settingLabel}>{t.language}</Text>
               <View style={styles.languageToggle}>
                 <TouchableOpacity
                   onPress={() => setLanguage('ko')}
@@ -562,9 +630,9 @@ const FortuneScreen: React.FC = () => {
 
             {/* Name */}
             <View style={styles.settingSection}>
-              <Text style={styles.settingLabel}>Your Name</Text>
+              <Text style={styles.settingLabel}>{t.yourName}</Text>
               <TextInput
-                placeholder="Enter your name"
+                placeholder={t.enterName}
                 placeholderTextColor="#d1d5db"
                 value={name}
                 onChangeText={setName}
@@ -574,7 +642,7 @@ const FortuneScreen: React.FC = () => {
 
             {/* Birth Date */}
             <View style={styles.settingSection}>
-              <Text style={styles.settingLabel}>Date of Birth</Text>
+              <Text style={styles.settingLabel}>{t.dateOfBirth}</Text>
               <TouchableOpacity
                 onPress={() => setIsDatePickerOpen(true)}
                 style={styles.datePickerButton}
@@ -585,7 +653,7 @@ const FortuneScreen: React.FC = () => {
                     !birthDate && styles.datePickerButtonPlaceholder,
                   ]}
                 >
-                  {birthDate ? formatDisplayDate(birthDate) : '생년월일을 선택하세요'}
+                  {birthDate ? formatDisplayDate(birthDate) : t.selectBirthDate}
                 </Text>
                 <MaterialCommunityIcons
                   name="calendar"
@@ -615,7 +683,7 @@ const FortuneScreen: React.FC = () => {
               ]}
               disabled={!name || !birthDate}
             >
-              <Text style={styles.saveProfileText}>Save Profile</Text>
+              <Text style={styles.saveProfileText}>{t.saveProfile}</Text>
             </TouchableOpacity>
           </View>
         </SafeAreaView>
@@ -658,7 +726,7 @@ const styles = StyleSheet.create({
   },
   scrollContent: {
     paddingHorizontal: 20,
-    paddingBottom: 100,
+    paddingBottom: 140,
   },
   toggleContainer: {
     flexDirection: 'row',

@@ -1,5 +1,7 @@
-import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
+import React, { createContext, useContext, useState, useEffect, useRef, ReactNode } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import * as Notifications from 'expo-notifications';
+import { Platform } from 'react-native';
 import { AppState, DiaryEntry, ScheduleEvent, Note, AppContextType, UserProfile, BackupData } from '../types';
 
 const BACKUP_VERSION = '1.0.0';
@@ -7,6 +9,103 @@ const BACKUP_VERSION = '1.0.0';
 const AppContext = createContext<AppContextType | undefined>(undefined);
 
 const STORAGE_KEY = 'greenDayData';
+
+// Configure notification handler
+Notifications.setNotificationHandler({
+  handleNotification: async () => ({
+    shouldShowAlert: true,
+    shouldPlaySound: true,
+    shouldSetBadge: false,
+    shouldShowBanner: true,
+    shouldShowList: true,
+  }),
+});
+
+// Notification scheduling utilities
+const scheduledNotifications: Map<string, string> = new Map(); // eventId -> notificationId
+
+const requestNotificationPermission = async (): Promise<boolean> => {
+  const { status: existingStatus } = await Notifications.getPermissionsAsync();
+  let finalStatus = existingStatus;
+  
+  if (existingStatus !== 'granted') {
+    const { status } = await Notifications.requestPermissionsAsync();
+    finalStatus = status;
+  }
+  
+  if (finalStatus !== 'granted') {
+    console.log('Notification permission denied');
+    return false;
+  }
+  
+  // For Android, we need to set up a notification channel
+  if (Platform.OS === 'android') {
+    await Notifications.setNotificationChannelAsync('schedule-alarms', {
+      name: '일정 알림',
+      importance: Notifications.AndroidImportance.HIGH,
+      vibrationPattern: [0, 250, 250, 250],
+      lightColor: '#2BEE2B',
+      sound: 'default',
+    });
+  }
+  
+  return true;
+};
+
+const scheduleNotification = async (event: ScheduleEvent) => {
+  if (!event.alarm || !event.time) return;
+  
+  // Cancel existing notification for this event
+  await cancelNotification(event.id);
+  
+  try {
+    // Parse the event date and time
+    const [hours, minutes] = event.time.split(':').map(Number);
+    const eventDate = new Date(event.date);
+    eventDate.setHours(hours, minutes, 0, 0);
+    
+    // Calculate notification time (subtract offset minutes)
+    const notificationTime = new Date(eventDate.getTime() - event.alarm.offset * 60 * 1000);
+    const now = new Date();
+    
+    // Only schedule if the notification time is in the future
+    if (notificationTime.getTime() > now.getTime()) {
+      const offsetText = event.alarm.offset === 0 
+        ? '지금' 
+        : `${event.alarm.offset}분 후`;
+      
+      const notificationId = await Notifications.scheduleNotificationAsync({
+        content: {
+          title: 'GreenDay 일정 알림',
+          body: `${event.title} - ${offsetText} 시작`,
+          sound: event.alarm.type === 'sound' ? 'default' : undefined,
+          vibrate: event.alarm.type === 'vibrate' ? [0, 250, 250, 250] : undefined,
+        },
+        trigger: {
+          type: Notifications.SchedulableTriggerInputTypes.DATE,
+          date: notificationTime,
+          channelId: Platform.OS === 'android' ? 'schedule-alarms' : undefined,
+        },
+      });
+      
+      scheduledNotifications.set(event.id, notificationId);
+    }
+  } catch (error) {
+    console.error('Failed to schedule notification:', error);
+  }
+};
+
+const cancelNotification = async (eventId: string) => {
+  const notificationId = scheduledNotifications.get(eventId);
+  if (notificationId) {
+    try {
+      await Notifications.cancelScheduledNotificationAsync(notificationId);
+      scheduledNotifications.delete(eventId);
+    } catch (error) {
+      console.error('Failed to cancel notification:', error);
+    }
+  }
+};
 
 const initialState: AppState = {
   diaryEntries: [],
@@ -40,6 +139,7 @@ const initialState: AppState = {
 export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
   const [state, setState] = useState<AppState>(initialState);
   const [isLoaded, setIsLoaded] = useState(false);
+  const isInitialMount = useRef(true);
 
   // Load data from AsyncStorage on mount
   useEffect(() => {
@@ -57,6 +157,29 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     };
     loadData();
   }, []);
+  
+  // Schedule all notifications on initial load
+  useEffect(() => {
+    if (isLoaded && isInitialMount.current) {
+      isInitialMount.current = false;
+      
+      const setupNotifications = async () => {
+        const hasPermission = await requestNotificationPermission();
+        if (hasPermission) {
+          // Cancel all existing notifications and reschedule
+          await Notifications.cancelAllScheduledNotificationsAsync();
+          
+          for (const event of state.scheduleEvents) {
+            if (!event.completed && event.alarm && event.time) {
+              await scheduleNotification(event);
+            }
+          }
+        }
+      };
+      
+      setupNotifications();
+    }
+  }, [isLoaded]);
 
   // Save data to AsyncStorage whenever state changes
   useEffect(() => {
@@ -90,27 +213,54 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     }));
   };
 
-  const addScheduleEvent = (event: ScheduleEvent) => {
+  const addScheduleEvent = async (event: ScheduleEvent) => {
     setState(prev => ({ ...prev, scheduleEvents: [...prev.scheduleEvents, event] }));
+    // Schedule notification if alarm is set
+    if (event.alarm && event.time && !event.completed) {
+      await scheduleNotification(event);
+    }
   };
 
-  const updateScheduleEvent = (event: ScheduleEvent) => {
+  const updateScheduleEvent = async (event: ScheduleEvent) => {
     setState(prev => ({
       ...prev,
       scheduleEvents: prev.scheduleEvents.map(e => e.id === event.id ? event : e)
     }));
+    // Reschedule notification
+    await cancelNotification(event.id);
+    if (event.alarm && event.time && !event.completed) {
+      await scheduleNotification(event);
+    }
   };
 
-  const toggleScheduleEvent = (id: string) => {
-    setState(prev => ({
-      ...prev,
-      scheduleEvents: prev.scheduleEvents.map(e =>
-        e.id === id ? { ...e, completed: !e.completed } : e
-      )
-    }));
+  const toggleScheduleEvent = async (id: string) => {
+    let eventToUpdate: ScheduleEvent | undefined;
+    
+    setState(prev => {
+      const updatedEvents = prev.scheduleEvents.map(e => {
+        if (e.id === id) {
+          const updated = { ...e, completed: !e.completed };
+          eventToUpdate = updated;
+          return updated;
+        }
+        return e;
+      });
+      return { ...prev, scheduleEvents: updatedEvents };
+    });
+    
+    // Handle notification scheduling outside setState
+    if (eventToUpdate) {
+      if (eventToUpdate.completed) {
+        await cancelNotification(id);
+      } else if (eventToUpdate.alarm && eventToUpdate.time) {
+        await scheduleNotification(eventToUpdate);
+      }
+    }
   };
 
-  const deleteScheduleEvent = (id: string) => {
+  const deleteScheduleEvent = async (id: string) => {
+    // Cancel any scheduled notification
+    await cancelNotification(id);
     setState(prev => ({
       ...prev,
       scheduleEvents: prev.scheduleEvents.filter(e => e.id !== id)
