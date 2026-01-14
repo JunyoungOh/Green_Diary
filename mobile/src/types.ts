@@ -3,8 +3,7 @@ export enum Tab {
   Calendar = 'calendar',
   Schedule = 'schedule',
   Notes = 'notes',
-  Fortune = 'fortune',
-  Settings = 'settings'
+  Fortune = 'fortune'
 }
 
 export interface DiaryEntry {

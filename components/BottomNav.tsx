@@ -13,7 +13,6 @@ const BottomNav: React.FC<BottomNavProps> = ({ activeTab, onTabChange }) => {
     { id: Tab.Schedule, icon: 'checklist' },
     { id: Tab.Notes, icon: 'sticky_note_2' },
     { id: Tab.Fortune, icon: 'auto_awesome' },
-    { id: Tab.Settings, icon: 'settings' },
   ];
 
   return (

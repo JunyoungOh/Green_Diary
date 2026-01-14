@@ -5,7 +5,6 @@ import CalendarScreen from './components/CalendarScreen';
 import ScheduleScreen from './components/ScheduleScreen';
 import NotesScreen from './components/NotesScreen';
 import FortuneScreen from './components/FortuneScreen';
-import SettingsScreen from './components/SettingsScreen';
 import { Tab } from './types';
 
 const App: React.FC = () => {
@@ -31,8 +30,6 @@ const App: React.FC = () => {
         return <NotesScreen />;
       case Tab.Fortune:
         return <FortuneScreen />;
-      case Tab.Settings:
-        return <SettingsScreen />;
       default:
         return <DiaryScreen />;
     }
