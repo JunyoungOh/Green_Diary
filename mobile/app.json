@@ -1,0 +1,36 @@
+{
+  "expo": {
+    "name": "GreenDay Diary",
+    "slug": "greenday-diary",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "newArchEnabled": true,
+    "splash": {
+      "image": "./assets/splash-icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#f8faf8"
+    },
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.greenday.diary"
+    },
+    "android": {
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#f8faf8"
+      },
+      "edgeToEdgeEnabled": true,
+      "package": "com.greenday.diary"
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
+    "extra": {
+      "eas": {
+        "projectId": "greenday-diary"
+      }
+    }
+  }
+}
