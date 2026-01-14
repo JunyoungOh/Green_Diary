@@ -22,7 +22,16 @@ const DiaryScreen: React.FC = () => {
   const [isSaved, setIsSaved] = useState(false);
   const [showBackup, setShowBackup] = useState(false);
   const [backupMessage, setBackupMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  const [isScrolled, setIsScrolled] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const scrollContainerRef = useRef<HTMLDivElement>(null);
+
+  const handleScroll = () => {
+    if (scrollContainerRef.current) {
+      const scrollTop = scrollContainerRef.current.scrollTop;
+      setIsScrolled(scrollTop > 10);
+    }
+  };
 
   // Load existing entry
   useEffect(() => {
@@ -176,11 +185,24 @@ const DiaryScreen: React.FC = () => {
   };
 
   return (
-    <div className="flex flex-col h-full bg-surface pb-nav-safe overflow-y-auto no-scrollbar">
+    <div
+      ref={scrollContainerRef}
+      onScroll={handleScroll}
+      className="flex flex-col h-full bg-surface pb-nav-safe overflow-y-auto no-scrollbar"
+    >
       {/* Sticky Header including date section */}
-      <div className="sticky top-0 z-10 bg-surface/95 backdrop-blur-sm">
+      <div className={`sticky top-0 z-10 bg-surface/95 backdrop-blur-sm transition-all duration-300 ${isScrolled ? 'shadow-sm' : ''}`}>
         {/* Header Row */}
-        <header className="flex items-center justify-between p-6 pb-2">
+        <header className={`flex items-center justify-between px-6 transition-all duration-300 ${isScrolled ? 'py-3' : 'p-6 pb-2'}`}>
+          {/* Compact Date - Visible only when scrolled */}
+          {!showBackup && (
+            <div className={`absolute left-1/2 -translate-x-1/2 transition-opacity duration-300 ${isScrolled ? 'opacity-100' : 'opacity-0 pointer-events-none'}`}>
+              <span className="font-serif text-lg font-medium text-text-main">
+                {getDayName(today)}, {getMonthName(today)} {today.getDate()}
+              </span>
+            </div>
+          )}
+
           {showBackup ? (
             <button 
               onClick={() => setShowBackup(false)}
@@ -206,7 +228,7 @@ const DiaryScreen: React.FC = () => {
 
         {/* Date Section - also sticky */}
         {!showBackup && (
-          <div className="px-6 pt-0 pb-2 text-center animate-fade-in">
+          <div className={`px-6 text-center overflow-hidden transition-all duration-300 ${isScrolled ? 'max-h-0 opacity-0' : 'max-h-[200px] opacity-100 pt-0 pb-2 animate-fade-in'}`}>
             <p className="text-text-muted text-xs font-bold uppercase tracking-widest mb-2">Daily Entry</p>
             <h1 className="font-serif text-[40px] leading-tight font-medium text-text-main tracking-tight">
               {getDayName(today)},<br />
