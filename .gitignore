@@ -22,3 +22,18 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Android build artifacts (keep the project structure)
+android/app/build/
+android/.gradle/
+android/build/
+android/capacitor-cordova-android-plugins/build/
+*.apk
+*.aab
+
+# Capacitor plugins build
+android/capacitor-cordova-android-plugins/.cxx/
+
+# Capacitor web assets (generated from dist)
+android/app/src/main/assets/public/
+android/app/src/main/assets/capacitor.config.json
