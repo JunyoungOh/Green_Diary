@@ -1,4 +1,6 @@
 import React, { useState, useEffect } from 'react';
+import { Keyboard } from '@capacitor/keyboard';
+import { Capacitor } from '@capacitor/core';
 import BottomNav from './components/BottomNav';
 import DiaryScreen from './components/DiaryScreen';
 import CalendarScreen from './components/CalendarScreen';
@@ -17,6 +19,23 @@ const App: React.FC = () => {
   useEffect(() => {
     localStorage.setItem('activeTab', activeTab);
   }, [activeTab]);
+
+  const [isKeyboardOpen, setIsKeyboardOpen] = useState(false);
+
+  useEffect(() => {
+    if (Capacitor.isNativePlatform()) {
+      Keyboard.addListener('keyboardWillShow', () => {
+        setIsKeyboardOpen(true);
+      });
+      Keyboard.addListener('keyboardWillHide', () => {
+        setIsKeyboardOpen(false);
+      });
+
+      return () => {
+        Keyboard.removeAllListeners();
+      };
+    }
+  }, []);
 
   const renderScreen = () => {
     switch (activeTab) {
@@ -40,7 +59,7 @@ const App: React.FC = () => {
       <main className="flex-1 h-full w-full overflow-hidden relative">
         {renderScreen()}
       </main>
-      <BottomNav activeTab={activeTab} onTabChange={setActiveTab} />
+      {!isKeyboardOpen && <BottomNav activeTab={activeTab} onTabChange={setActiveTab} />}
     </div>
   );
 };

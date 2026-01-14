@@ -285,17 +285,17 @@ const FortuneScreen: React.FC = () => {
   // Settings Form State
   const [name, setName] = useState('');
   const [birthDate, setBirthDate] = useState('');
-  const [language, setLanguage] = useState<'en' | 'ko'>('ko');
+  const [language, setLanguage] = useState<'en' | 'ko'>('en');
   
   // Get translations based on current language
-  const t = translations[state.userProfile.language || 'ko'];
+  const t = translations[state.userProfile.language || 'en'];
 
   // Load existing profile into form when settings open
   useEffect(() => {
     if (isSettingsOpen) {
       setName(state.userProfile.name || '');
       setBirthDate(state.userProfile.birthDate || '');
-      setLanguage(state.userProfile.language || 'ko');
+      setLanguage(state.userProfile.language || 'en');
     }
   }, [isSettingsOpen, state.userProfile]);
 
@@ -315,7 +315,7 @@ const FortuneScreen: React.FC = () => {
 
   const fortuneData = useMemo(() => {
     const { name, birthDate, language } = state.userProfile;
-    const currentT = translations[language || 'ko'];
+    const currentT = translations[language || 'en'];
     
     // Seed combines Date + Name + BirthDate
     // If name/birthdate is missing, it falls back to just the date (generic fortune)
