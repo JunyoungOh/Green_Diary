@@ -104,7 +104,7 @@ const CalendarScreen: React.FC = () => {
   ];
 
   return (
-    <div className="flex flex-col h-full bg-surface pb-24 overflow-y-auto no-scrollbar relative">
+    <div className="flex flex-col h-full bg-surface pb-nav-safe overflow-y-auto no-scrollbar relative">
       {/* Header */}
       <div className="px-4 pt-6 pb-2 bg-white sticky top-0 z-10 shadow-sm transition-all">
         <div className="flex items-center justify-between mb-6 px-2">
@@ -286,7 +286,7 @@ const CalendarScreen: React.FC = () => {
       {/* Diary Editor Modal */}
       {isModalOpen && (
         <div className="absolute inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-end sm:items-center justify-center p-0">
-          <div className="bg-white w-full max-w-md rounded-t-[2rem] sm:rounded-[2rem] p-6 animate-slide-up shadow-2xl flex flex-col h-[90%] sm:h-[85%] relative">
+          <div className="bg-white w-full max-w-md rounded-t-[2rem] sm:rounded-[2rem] p-6 pb-safe animate-slide-up shadow-2xl flex flex-col h-[90%] sm:h-[85%] relative">
              
              {/* Modal Handle/Header */}
              <div className="flex items-center justify-between mb-4 shrink-0">

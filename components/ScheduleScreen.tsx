@@ -93,11 +93,8 @@ const ScheduleScreen: React.FC = () => {
     if (!newEventTitle) return;
 
     // Request permissions if alarm is set (and time is present)
-    if (newEventTime && 'Notification' in window) {
-        if (Notification.permission !== 'granted') {
-            await Notification.requestPermission();
-        }
-    }
+    // Note: Actual permission request is handled in AppContext when adding/updating event with alarm
+    // or on app init, but we can double check here if needed or let the context handle it.
 
     const alarmData = newEventTime ? {
         offset: alarmOffset,
@@ -153,7 +150,7 @@ const ScheduleScreen: React.FC = () => {
       </div>
 
       {activeView === 'List' ? (
-        <div className="flex-1 overflow-y-auto no-scrollbar pb-24">
+        <div className="flex-1 overflow-y-auto no-scrollbar pb-nav-safe">
             <div className="px-6 mb-6">
                 <h3 className="text-lg font-bold mb-4 flex items-center gap-2">
                     Upcoming
@@ -229,7 +226,7 @@ const ScheduleScreen: React.FC = () => {
             </div>
         </div>
       ) : (
-        <div className="flex-1 flex flex-col overflow-y-auto no-scrollbar pb-24 animate-fade-in">
+        <div className="flex-1 flex flex-col overflow-y-auto no-scrollbar pb-nav-safe animate-fade-in">
              {/* Calendar Grid */}
              <div className="px-4 pb-4">
                  <div className="flex items-center justify-between mb-4 px-2">
@@ -317,7 +314,7 @@ const ScheduleScreen: React.FC = () => {
       {/* Add/Edit Modal */}
       {showModal && (
         <div className="absolute inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-end sm:items-center justify-center">
-          <div className="bg-white w-full max-w-md rounded-t-[2rem] sm:rounded-[2rem] p-6 animate-slide-up shadow-2xl overflow-y-auto max-h-[90%]">
+          <div className="bg-white w-full max-w-md rounded-t-[2rem] sm:rounded-[2rem] p-6 pb-safe animate-slide-up shadow-2xl overflow-y-auto max-h-[90%]">
              <h3 className="text-xl font-bold mb-6">{editId ? 'Edit Event' : 'New Event'}</h3>
              
              {/* Title */}
@@ -422,7 +419,7 @@ const ScheduleScreen: React.FC = () => {
              </div>
 
              {/* Actions */}
-             <div className="flex gap-4">
+             <div className="flex gap-4 mb-4 sm:mb-0">
                 <button 
                    onClick={() => setShowModal(false)}
                    className="flex-1 py-4 rounded-xl font-bold text-gray-500 hover:bg-gray-100 transition-colors"
