@@ -1,15 +1,10 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Filesystem, Directory, Encoding } from '@capacitor/filesystem';
+import { Keyboard } from '@capacitor/keyboard';
+import { Capacitor } from '@capacitor/core';
 import { useApp } from '../context/AppContext';
 import { formatDateKey, getDayName, getMonthName } from '../utils/dateUtils';
 import { BackupData } from '../types';
-
-// Check if running in Capacitor native environment
-const isCapacitorNative = (): boolean => {
-  return typeof (window as any).Capacitor !== 'undefined' && 
-         (window as any).Capacitor.isNativePlatform && 
-         (window as any).Capacitor.isNativePlatform();
-};
 
 const DiaryScreen: React.FC = () => {
   const { getDiaryEntry, addDiaryEntry, state, exportData, importData } = useApp();
@@ -25,6 +20,26 @@ const DiaryScreen: React.FC = () => {
   const [isScrolled, setIsScrolled] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const scrollContainerRef = useRef<HTMLDivElement>(null);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+
+  const scrollToInput = () => {
+    if (textareaRef.current) {
+      setTimeout(() => {
+        textareaRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }, 100);
+    }
+  };
+
+  useEffect(() => {
+    if (Capacitor.isNativePlatform()) {
+      Keyboard.addListener('keyboardDidShow', () => {
+        scrollToInput();
+      });
+      return () => {
+        Keyboard.removeAllListeners();
+      };
+    }
+  }, []);
 
   const handleScroll = () => {
     if (scrollContainerRef.current) {
@@ -100,7 +115,7 @@ const DiaryScreen: React.FC = () => {
       const date = new Date().toISOString().split('T')[0];
       const filename = `greenday_backup_${date}.json`;
       
-      if (isCapacitorNative()) {
+      if (Capacitor.isNativePlatform()) {
         // For Capacitor native apps, save to Documents directory
         try {
           // First, try to save to Downloads/Documents directory which persists after app deletion
@@ -413,13 +428,14 @@ const DiaryScreen: React.FC = () => {
       </div>
 
       {/* Text Area */}
-      <div className="px-6 flex-1 flex flex-col">
+      <div className="px-6 flex-1 flex flex-col scroll-mt-[80px]" ref={textareaRef}>
         <div className="flex items-center justify-between mb-4">
           <h2 className="text-lg font-bold text-text-main">Daily Diary</h2>
         </div>
         <div className="relative rounded-[2rem] bg-white shadow-soft p-1 transition-shadow hover:shadow-md h-[250px] mb-4 overflow-hidden">
           <textarea
             value={text}
+            onFocus={scrollToInput}
             onChange={(e) => setText(e.target.value)}
             className="w-full h-full bg-transparent border-none p-6 text-base leading-relaxed text-text-main placeholder:text-gray-400 focus:ring-0 resize-none rounded-[2rem] overflow-y-auto"
             placeholder="Write about your day... What made you feel Happy today?"

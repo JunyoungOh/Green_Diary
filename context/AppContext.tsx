@@ -124,7 +124,7 @@ const initialState: AppState = {
   userProfile: {
     name: '',
     birthDate: '',
-    language: 'ko'
+    language: 'en'
   }
 };
 
@@ -287,7 +287,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         diaryEntries: data.diaryEntries || [],
         scheduleEvents: data.scheduleEvents || [],
         notes: data.notes || [],
-        userProfile: data.userProfile || { name: '', birthDate: '', language: 'ko' }
+        userProfile: data.userProfile || { name: '', birthDate: '', language: 'en' }
       });
 
       return { success: true, message: '백업을 성공적으로 불러왔습니다.' };
