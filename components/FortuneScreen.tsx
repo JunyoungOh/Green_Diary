@@ -1,6 +1,205 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useRef, useCallback } from 'react';
 import { useApp } from '../context/AppContext';
 import { getFullDateString } from '../utils/dateUtils';
+
+// Generate years from 1900 to current year
+const currentYear = new Date().getFullYear();
+const years = Array.from({ length: currentYear - 1900 + 1 }, (_, i) => 1900 + i);
+const months = Array.from({ length: 12 }, (_, i) => i + 1);
+
+const getDaysInMonth = (year: number, month: number) => {
+  return new Date(year, month, 0).getDate();
+};
+
+interface WheelPickerProps {
+  data: number[];
+  selectedValue: number;
+  onValueChange: (value: number) => void;
+  formatValue?: (value: number) => string;
+}
+
+const WheelPicker: React.FC<WheelPickerProps> = ({
+  data,
+  selectedValue,
+  onValueChange,
+  formatValue,
+}) => {
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const itemHeight = 44;
+  const visibleItems = 5;
+  const paddingItems = Math.floor(visibleItems / 2);
+
+  useEffect(() => {
+    const index = data.indexOf(selectedValue);
+    if (scrollRef.current && index >= 0) {
+      scrollRef.current.scrollTop = index * itemHeight;
+    }
+  }, [selectedValue, data]);
+
+  const handleScroll = useCallback(() => {
+    if (!scrollRef.current) return;
+    const scrollTop = scrollRef.current.scrollTop;
+    const index = Math.round(scrollTop / itemHeight);
+    const clampedIndex = Math.max(0, Math.min(index, data.length - 1));
+    
+    if (data[clampedIndex] !== selectedValue) {
+      onValueChange(data[clampedIndex]);
+    }
+  }, [data, selectedValue, onValueChange]);
+
+  return (
+    <div className="wheel-picker">
+      <div className="wheel-picker-highlight" />
+      <div
+        ref={scrollRef}
+        className="wheel-picker-scroll"
+        onScroll={handleScroll}
+        style={{ scrollSnapType: 'y mandatory' }}
+      >
+        {/* Padding items at top */}
+        {Array.from({ length: paddingItems }).map((_, i) => (
+          <div key={`top-${i}`} className="wheel-picker-item" />
+        ))}
+        
+        {data.map((item) => {
+          const isSelected = item === selectedValue;
+          const displayValue = formatValue ? formatValue(item) : String(item);
+          return (
+            <div
+              key={item}
+              className={`wheel-picker-item ${isSelected ? 'selected' : ''}`}
+            >
+              {displayValue}
+            </div>
+          );
+        })}
+        
+        {/* Padding items at bottom */}
+        {Array.from({ length: paddingItems }).map((_, i) => (
+          <div key={`bottom-${i}`} className="wheel-picker-item" />
+        ))}
+      </div>
+    </div>
+  );
+};
+
+interface DatePickerModalProps {
+  isOpen: boolean;
+  onClose: () => void;
+  onConfirm: (date: string) => void;
+  initialDate: string;
+}
+
+const DatePickerModal: React.FC<DatePickerModalProps> = ({
+  isOpen,
+  onClose,
+  onConfirm,
+  initialDate,
+}) => {
+  const parseDate = (dateStr: string) => {
+    if (dateStr && /^\d{4}-\d{2}-\d{2}$/.test(dateStr)) {
+      const [y, m, d] = dateStr.split('-').map(Number);
+      return { year: y, month: m, day: d };
+    }
+    return { year: 1990, month: 1, day: 1 };
+  };
+
+  const [selectedYear, setSelectedYear] = useState(parseDate(initialDate).year);
+  const [selectedMonth, setSelectedMonth] = useState(parseDate(initialDate).month);
+  const [selectedDay, setSelectedDay] = useState(parseDate(initialDate).day);
+
+  useEffect(() => {
+    if (isOpen) {
+      const parsed = parseDate(initialDate);
+      setSelectedYear(parsed.year);
+      setSelectedMonth(parsed.month);
+      setSelectedDay(parsed.day);
+    }
+  }, [isOpen, initialDate]);
+
+  const days = useMemo(() => {
+    const daysInMonth = getDaysInMonth(selectedYear, selectedMonth);
+    return Array.from({ length: daysInMonth }, (_, i) => i + 1);
+  }, [selectedYear, selectedMonth]);
+
+  // Adjust day if it exceeds the days in the new month
+  useEffect(() => {
+    const maxDay = getDaysInMonth(selectedYear, selectedMonth);
+    if (selectedDay > maxDay) {
+      setSelectedDay(maxDay);
+    }
+  }, [selectedYear, selectedMonth, selectedDay]);
+
+  const handleConfirm = () => {
+    const formattedDate = `${selectedYear}-${String(selectedMonth).padStart(2, '0')}-${String(selectedDay).padStart(2, '0')}`;
+    onConfirm(formattedDate);
+  };
+
+  if (!isOpen) return null;
+
+  return (
+    <div className="fixed inset-0 z-[100] bg-black/50 backdrop-blur-sm flex items-center justify-center p-5">
+      <div className="bg-white w-full max-w-[360px] rounded-[20px] overflow-hidden shadow-2xl animate-fade-in">
+        {/* Header */}
+        <div className="flex items-center justify-between px-5 py-4 border-b border-gray-100">
+          <h3 className="text-lg font-bold text-text-main">생년월일 선택</h3>
+          <button
+            onClick={onClose}
+            className="p-1 rounded-full hover:bg-gray-100 transition-colors"
+          >
+            <span className="material-symbols-rounded text-gray-500">close</span>
+          </button>
+        </div>
+
+        {/* Pickers */}
+        <div className="flex px-4 py-5">
+          <div className="flex-1 flex flex-col items-center">
+            <span className="text-xs font-semibold text-gray-400 mb-2">년</span>
+            <WheelPicker
+              data={years}
+              selectedValue={selectedYear}
+              onValueChange={setSelectedYear}
+            />
+          </div>
+          <div className="flex-1 flex flex-col items-center">
+            <span className="text-xs font-semibold text-gray-400 mb-2">월</span>
+            <WheelPicker
+              data={months}
+              selectedValue={selectedMonth}
+              onValueChange={setSelectedMonth}
+              formatValue={(v) => String(v).padStart(2, '0')}
+            />
+          </div>
+          <div className="flex-1 flex flex-col items-center">
+            <span className="text-xs font-semibold text-gray-400 mb-2">일</span>
+            <WheelPicker
+              data={days}
+              selectedValue={selectedDay}
+              onValueChange={setSelectedDay}
+              formatValue={(v) => String(v).padStart(2, '0')}
+            />
+          </div>
+        </div>
+
+        {/* Footer */}
+        <div className="flex gap-3 p-4 border-t border-gray-100">
+          <button
+            onClick={onClose}
+            className="flex-1 py-3.5 rounded-xl font-semibold bg-gray-100 text-gray-600 hover:bg-gray-200 transition-colors"
+          >
+            취소
+          </button>
+          <button
+            onClick={handleConfirm}
+            className="flex-1 py-3.5 rounded-xl font-bold bg-primary text-black shadow-lg shadow-primary/30 hover:brightness-105 transition-all"
+          >
+            확인
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};
 
 // Simple seeded random to keep fortune consistent per day
 const seededRandom = (seed: string) => {
@@ -20,6 +219,7 @@ const FortuneScreen: React.FC = () => {
   const { state, updateUserProfile } = useApp();
   const [activeTab, setActiveTab] = useState<'today' | 'tomorrow'>('today');
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+  const [isDatePickerOpen, setIsDatePickerOpen] = useState(false);
   
   // Settings Form State
   const [name, setName] = useState('');
@@ -34,6 +234,12 @@ const FortuneScreen: React.FC = () => {
       setLanguage(state.userProfile.language || 'ko');
     }
   }, [isSettingsOpen, state.userProfile]);
+
+  const formatDisplayDate = (dateStr: string) => {
+    if (!dateStr || !/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return '';
+    const [year, month, day] = dateStr.split('-');
+    return `${year}년 ${parseInt(month)}월 ${parseInt(day)}일`;
+  };
 
   const targetDate = useMemo(() => {
     const d = new Date();
@@ -275,14 +481,28 @@ const FortuneScreen: React.FC = () => {
                  
                  <div>
                     <label className="block text-sm font-bold text-gray-500 uppercase tracking-wider mb-2">Date of Birth</label>
-                    <input 
-                        type="date" 
-                        className="w-full p-4 bg-gray-50 rounded-xl border-none focus:ring-2 focus:ring-primary font-bold text-text-main placeholder-gray-300"
-                        value={birthDate}
-                        onChange={e => setBirthDate(e.target.value)}
-                    />
+                    <button
+                        type="button"
+                        onClick={() => setIsDatePickerOpen(true)}
+                        className="w-full p-4 bg-gray-50 rounded-xl border-none text-left flex items-center justify-between hover:bg-gray-100 transition-colors"
+                    >
+                        <span className={`font-bold ${birthDate ? 'text-text-main' : 'text-gray-300'}`}>
+                            {birthDate ? formatDisplayDate(birthDate) : '생년월일을 선택하세요'}
+                        </span>
+                        <span className="material-symbols-rounded text-gray-400">calendar_month</span>
+                    </button>
                  </div>
              </div>
+
+             <DatePickerModal
+                isOpen={isDatePickerOpen}
+                onClose={() => setIsDatePickerOpen(false)}
+                onConfirm={(date) => {
+                    setBirthDate(date);
+                    setIsDatePickerOpen(false);
+                }}
+                initialDate={birthDate}
+             />
              
              <button 
                 onClick={handleSaveSettings}
