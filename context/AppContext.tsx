@@ -1,5 +1,7 @@
 import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
-import { AppState, DiaryEntry, ScheduleEvent, Note, AppContextType, UserProfile } from '../types';
+import { AppState, DiaryEntry, ScheduleEvent, Note, AppContextType, UserProfile, BackupData } from '../types';
+
+const BACKUP_VERSION = '1.0.0';
 
 const AppContext = createContext<AppContextType | undefined>(undefined);
 
@@ -106,6 +108,49 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     setState(prev => ({ ...prev, userProfile: profile }));
   };
 
+  const exportData = (): BackupData => {
+    return {
+      version: BACKUP_VERSION,
+      exportedAt: new Date().toISOString(),
+      data: state
+    };
+  };
+
+  const importData = (backup: BackupData): { success: boolean; message: string } => {
+    try {
+      // Validate backup structure
+      if (!backup || !backup.data) {
+        return { success: false, message: '잘못된 백업 파일 형식입니다.' };
+      }
+
+      if (!backup.version) {
+        return { success: false, message: '백업 파일 버전 정보가 없습니다.' };
+      }
+
+      const { data } = backup;
+
+      // Validate required fields
+      if (!Array.isArray(data.diaryEntries) || 
+          !Array.isArray(data.scheduleEvents) || 
+          !Array.isArray(data.notes)) {
+        return { success: false, message: '백업 데이터 구조가 올바르지 않습니다.' };
+      }
+
+      // Import the data
+      setState({
+        diaryEntries: data.diaryEntries || [],
+        scheduleEvents: data.scheduleEvents || [],
+        notes: data.notes || [],
+        userProfile: data.userProfile || { name: '', birthDate: '', language: 'ko' }
+      });
+
+      return { success: true, message: '백업을 성공적으로 불러왔습니다.' };
+    } catch (error) {
+      console.error('Import error:', error);
+      return { success: false, message: '백업 파일을 불러오는 중 오류가 발생했습니다.' };
+    }
+  };
+
   return (
     <AppContext.Provider value={{
       state,
@@ -120,7 +165,9 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       updateNote,
       deleteNote,
       togglePinNote,
-      updateUserProfile
+      updateUserProfile,
+      exportData,
+      importData
     }}>
       {children}
     </AppContext.Provider>

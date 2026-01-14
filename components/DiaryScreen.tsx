@@ -1,9 +1,10 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useApp } from '../context/AppContext';
 import { formatDateKey, getDayName, getMonthName } from '../utils/dateUtils';
+import { BackupData } from '../types';
 
 const DiaryScreen: React.FC = () => {
-  const { getDiaryEntry, addDiaryEntry } = useApp();
+  const { getDiaryEntry, addDiaryEntry, state, exportData, importData } = useApp();
   const today = new Date();
   const dateKey = formatDateKey(today);
 
@@ -11,6 +12,9 @@ const DiaryScreen: React.FC = () => {
   const [text, setText] = useState('');
   const [images, setImages] = useState<string[]>([]);
   const [isSaved, setIsSaved] = useState(false);
+  const [showBackup, setShowBackup] = useState(false);
+  const [backupMessage, setBackupMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   // Load existing entry
   useEffect(() => {
@@ -63,25 +67,219 @@ const DiaryScreen: React.FC = () => {
     { icon: 'sentiment_dissatisfied', label: 'Sad' },
   ];
 
+  // Backup functions
+  const showBackupMessage = (type: 'success' | 'error', text: string) => {
+    setBackupMessage({ type, text });
+    setTimeout(() => setBackupMessage(null), 3000);
+  };
+
+  const handleExport = () => {
+    try {
+      const backup = exportData();
+      const jsonString = JSON.stringify(backup, null, 2);
+      const blob = new Blob([jsonString], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      
+      const date = new Date().toISOString().split('T')[0];
+      const filename = `greenday_backup_${date}.json`;
+      
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = filename;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+      
+      showBackupMessage('success', '백업 파일이 다운로드되었습니다.');
+    } catch (error) {
+      console.error('Export error:', error);
+      showBackupMessage('error', '백업 파일 생성에 실패했습니다.');
+    }
+  };
+
+  const handleImportClick = () => {
+    fileInputRef.current?.click();
+  };
+
+  const handleFileChange = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+
+    event.target.value = '';
+
+    if (!file.name.endsWith('.json')) {
+      showBackupMessage('error', 'JSON 파일만 선택할 수 있습니다.');
+      return;
+    }
+
+    try {
+      const text = await file.text();
+      const backup: BackupData = JSON.parse(text);
+      const result = importData(backup);
+      
+      if (result.success) {
+        showBackupMessage('success', result.message);
+      } else {
+        showBackupMessage('error', result.message);
+      }
+    } catch (error) {
+      console.error('Import error:', error);
+      showBackupMessage('error', '백업 파일을 읽는 중 오류가 발생했습니다.');
+    }
+  };
+
+  const getDataSummary = () => {
+    return {
+      diaries: state.diaryEntries.length,
+      schedules: state.scheduleEvents.length,
+      notes: state.notes.length
+    };
+  };
+
   return (
     <div className="flex flex-col h-full bg-surface pb-24 overflow-y-auto no-scrollbar">
       {/* Header */}
       <header className="flex items-center justify-between p-6 pb-2 sticky top-0 z-10 bg-surface/95 backdrop-blur-sm">
-        <button className="flex size-10 items-center justify-center rounded-full hover:bg-black/5 transition-colors text-text-main opacity-0 pointer-events-none">
-          <span className="material-symbols-rounded text-[28px]">arrow_back</span>
+        {showBackup ? (
+          <button 
+            onClick={() => setShowBackup(false)}
+            className="flex size-10 items-center justify-center rounded-full hover:bg-black/5 transition-colors text-text-main"
+          >
+            <span className="material-symbols-rounded text-[28px]">arrow_back</span>
+          </button>
+        ) : (
+          <div className="size-10"></div>
+        )}
+        {/* Keyhole button for backup */}
+        <button 
+          onClick={() => setShowBackup(!showBackup)}
+          className={`flex size-10 items-center justify-center rounded-full transition-all duration-300 ${
+            showBackup 
+              ? 'bg-primary text-black shadow-md' 
+              : 'hover:bg-black/5 text-text-muted hover:text-text-main'
+          }`}
+        >
+          <span className="material-symbols-rounded text-[24px]">lock</span>
         </button>
-        {/* Placeholder for layout balance */}
-        <div className="size-10"></div>
       </header>
 
-      {/* Date */}
-      <div className="px-6 pt-0 pb-2 text-center animate-fade-in">
-        <p className="text-text-muted text-xs font-bold uppercase tracking-widest mb-2">Daily Entry</p>
-        <h1 className="font-serif text-[40px] leading-tight font-medium text-text-main tracking-tight">
-          {getDayName(today)},<br />
-          <span className="italic text-text-muted">{getMonthName(today)} {today.getDate()}</span>
-        </h1>
-      </div>
+      {/* Hidden file input for backup import */}
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept=".json"
+        onChange={handleFileChange}
+        className="hidden"
+      />
+
+      {/* Backup Message Toast */}
+      {backupMessage && (
+        <div 
+          className={`fixed top-4 left-1/2 -translate-x-1/2 px-6 py-3 rounded-xl shadow-lg z-50 transition-all duration-300 ${
+            backupMessage.type === 'success' 
+              ? 'bg-green-500 text-white' 
+              : 'bg-red-500 text-white'
+          }`}
+        >
+          {backupMessage.text}
+        </div>
+      )}
+
+      {showBackup ? (
+        /* Backup Screen */
+        <div className="px-6 space-y-6 pb-8">
+          <div className="pt-0 pb-4 text-center">
+            <h1 className="text-2xl font-bold text-gray-800">데이터 백업</h1>
+            <p className="text-gray-500 mt-1">내보내기 및 복원</p>
+          </div>
+
+          {/* Data Summary Card */}
+          <div className="bg-white rounded-2xl p-5 shadow-sm border border-gray-100">
+            <h2 className="text-lg font-semibold text-gray-800 mb-4 flex items-center gap-2">
+              <span className="material-symbols-rounded text-primary">database</span>
+              현재 데이터
+            </h2>
+            <div className="grid grid-cols-3 gap-4">
+              <div className="text-center p-3 bg-gray-50 rounded-xl">
+                <div className="text-2xl font-bold text-primary">{getDataSummary().diaries}</div>
+                <div className="text-sm text-gray-500">일기</div>
+              </div>
+              <div className="text-center p-3 bg-gray-50 rounded-xl">
+                <div className="text-2xl font-bold text-blue-500">{getDataSummary().schedules}</div>
+                <div className="text-sm text-gray-500">일정</div>
+              </div>
+              <div className="text-center p-3 bg-gray-50 rounded-xl">
+                <div className="text-2xl font-bold text-amber-500">{getDataSummary().notes}</div>
+                <div className="text-sm text-gray-500">노트</div>
+              </div>
+            </div>
+          </div>
+
+          {/* Export Section */}
+          <div className="bg-white rounded-2xl p-5 shadow-sm border border-gray-100">
+            <h2 className="text-lg font-semibold text-gray-800 mb-2 flex items-center gap-2">
+              <span className="material-symbols-rounded text-primary">cloud_download</span>
+              백업 내보내기
+            </h2>
+            <p className="text-sm text-gray-500 mb-4">
+              모든 데이터를 JSON 파일로 다운로드합니다.
+            </p>
+            <button
+              onClick={handleExport}
+              className="w-full py-3 px-4 bg-primary text-black rounded-xl font-medium hover:bg-green-400 active:scale-[0.98] transition-all flex items-center justify-center gap-2"
+            >
+              <span className="material-symbols-rounded">download</span>
+              백업 파일 다운로드
+            </button>
+          </div>
+
+          {/* Import Section */}
+          <div className="bg-white rounded-2xl p-5 shadow-sm border border-gray-100">
+            <h2 className="text-lg font-semibold text-gray-800 mb-2 flex items-center gap-2">
+              <span className="material-symbols-rounded text-blue-500">cloud_upload</span>
+              백업 불러오기
+            </h2>
+            <p className="text-sm text-gray-500 mb-4">
+              이전에 내보낸 백업 파일을 선택하여 데이터를 복원합니다.
+            </p>
+            <div className="bg-amber-50 border border-amber-200 rounded-xl p-3 mb-4">
+              <p className="text-sm text-amber-700 flex items-start gap-2">
+                <span className="material-symbols-rounded text-amber-500 shrink-0">warning</span>
+                <span>주의: 불러오기를 하면 현재 데이터가 모두 교체됩니다.</span>
+              </p>
+            </div>
+            <button
+              onClick={handleImportClick}
+              className="w-full py-3 px-4 bg-blue-500 text-white rounded-xl font-medium hover:bg-blue-600 active:scale-[0.98] transition-all flex items-center justify-center gap-2"
+            >
+              <span className="material-symbols-rounded">upload</span>
+              백업 파일 선택
+            </button>
+          </div>
+
+          {/* App Info */}
+          <div className="bg-gray-50 rounded-2xl p-5">
+            <div className="text-center text-gray-400 text-sm">
+              <div className="flex items-center justify-center gap-2 mb-2">
+                <span className="text-2xl">🌿</span>
+                <span className="font-semibold text-gray-600">GreenDay Diary</span>
+              </div>
+              <p>버전 1.0.0</p>
+            </div>
+          </div>
+        </div>
+      ) : (
+        /* Original Diary Content */
+        <>
+          {/* Date */}
+          <div className="px-6 pt-0 pb-2 text-center animate-fade-in">
+            <p className="text-text-muted text-xs font-bold uppercase tracking-widest mb-2">Daily Entry</p>
+            <h1 className="font-serif text-[40px] leading-tight font-medium text-text-main tracking-tight">
+              {getDayName(today)},<br />
+              <span className="italic text-text-muted">{getMonthName(today)} {today.getDate()}</span>
+            </h1>
+          </div>
 
       {/* Mood Selector */}
       <div className="mt-8">
@@ -203,6 +401,8 @@ const DiaryScreen: React.FC = () => {
           </div>
         )}
       </div>
+        </>
+      )}
     </div>
   );
 };
