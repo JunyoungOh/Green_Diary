@@ -17,13 +17,14 @@ export interface DiaryEntry {
 export interface ScheduleEvent {
   id: string;
   title: string;
-  date: string; // ISO string YYYY-MM-DD
+  date: string; // ISO string YYYY-MM-DD (Start Date)
+  endDate?: string; // ISO string YYYY-MM-DD (End Date)
   time?: string; // Optional
   color: string;
   completed: boolean;
   alarm?: {
     offset: number; // minutes before event
-    type: 'sound' | 'vibrate';
+    type: 'sound' | 'vibrate' | 'both';
   };
 }
 
@@ -57,6 +58,9 @@ export interface BackupData {
 
 export type AppContextType = {
   state: AppState;
+  isKeyboardOpen: boolean;
+  isModalOpen: boolean;
+  setIsModalOpen: (isOpen: boolean) => void;
   addDiaryEntry: (entry: DiaryEntry) => void;
   getDiaryEntry: (date: string) => DiaryEntry | undefined;
   deleteDiaryEntry: (date: string) => void;

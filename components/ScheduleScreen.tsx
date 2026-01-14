@@ -1,12 +1,30 @@
 import React, { useState } from 'react';
+import { App as CapacitorApp } from '@capacitor/app';
 import { useApp } from '../context/AppContext';
 import { ScheduleEvent } from '../types';
 import { formatDateKey } from '../utils/dateUtils';
 
 const ScheduleScreen: React.FC = () => {
-  const { state, addScheduleEvent, updateScheduleEvent, toggleScheduleEvent, deleteScheduleEvent } = useApp();
+  const { state, addScheduleEvent, updateScheduleEvent, toggleScheduleEvent, deleteScheduleEvent, isKeyboardOpen, setIsModalOpen: setGlobalModalOpen } = useApp();
   const [activeView, setActiveView] = useState<'List' | 'Calendar'>('List');
   const [showModal, setShowModal] = useState(false);
+
+  React.useEffect(() => {
+    setGlobalModalOpen(showModal);
+
+    let backListener: Promise<any>;
+    if (showModal) {
+      backListener = CapacitorApp.addListener('backButton', () => {
+        setShowModal(false);
+      });
+    }
+
+    return () => {
+      if (backListener) {
+        backListener.then(h => h.remove());
+      }
+    };
+  }, [showModal, setGlobalModalOpen]);
   
   // Calendar View State
   const [currentDate, setCurrentDate] = useState(new Date());
@@ -16,12 +34,13 @@ const ScheduleScreen: React.FC = () => {
   const [editId, setEditId] = useState<string | null>(null);
   const [newEventTitle, setNewEventTitle] = useState('');
   const [newEventDate, setNewEventDate] = useState(formatDateKey(new Date()));
+  const [newEventEndDate, setNewEventEndDate] = useState(formatDateKey(new Date()));
   const [newEventTime, setNewEventTime] = useState<string>(''); // Empty string means no time selected
   const [selectedColor, setSelectedColor] = useState('bg-green-400');
   
   // Alarm State
   const [alarmOffset, setAlarmOffset] = useState<number>(10); // Default 10 mins
-  const [alarmType, setAlarmType] = useState<'sound' | 'vibrate'>('sound');
+  const [alarmType, setAlarmType] = useState<'sound' | 'vibrate' | 'both'>('sound');
 
   const colors = [
     'bg-red-400', 
@@ -55,11 +74,18 @@ const ScheduleScreen: React.FC = () => {
   const pastEvents = state.scheduleEvents.filter(e => e.completed).sort((a,b) => a.date > b.date ? -1 : 1);
   
   // Events for selected calendar date
-  const selectedDateEvents = state.scheduleEvents.filter(e => e.date === formatDateKey(selectedDate));
+  const selectedDateEvents = state.scheduleEvents.filter(e => {
+      // Check if selectedDate falls within date and endDate
+      const start = e.date;
+      const end = e.endDate || e.date;
+      const current = formatDateKey(selectedDate);
+      return current >= start && current <= end;
+  });
 
   const resetForm = () => {
     setNewEventTitle('');
     setNewEventDate(formatDateKey(new Date()));
+    setNewEventEndDate(formatDateKey(new Date()));
     setNewEventTime('');
     setSelectedColor('bg-green-400');
     setAlarmOffset(10);
@@ -69,7 +95,9 @@ const ScheduleScreen: React.FC = () => {
 
   const handleOpenAdd = () => {
     resetForm();
-    setNewEventDate(formatDateKey(selectedDate));
+    const d = formatDateKey(selectedDate);
+    setNewEventDate(d);
+    setNewEventEndDate(d);
     setShowModal(true);
   };
 
@@ -77,6 +105,7 @@ const ScheduleScreen: React.FC = () => {
     setEditId(evt.id);
     setNewEventTitle(evt.title);
     setNewEventDate(evt.date);
+    setNewEventEndDate(evt.endDate || evt.date);
     setNewEventTime(evt.time || '');
     setSelectedColor(evt.color);
     if (evt.alarm) {
@@ -92,10 +121,6 @@ const ScheduleScreen: React.FC = () => {
   const handleSaveEvent = async () => {
     if (!newEventTitle) return;
 
-    // Request permissions if alarm is set (and time is present)
-    // Note: Actual permission request is handled in AppContext when adding/updating event with alarm
-    // or on app init, but we can double check here if needed or let the context handle it.
-
     const alarmData = newEventTime ? {
         offset: alarmOffset,
         type: alarmType
@@ -105,6 +130,7 @@ const ScheduleScreen: React.FC = () => {
       id: editId || Date.now().toString(),
       title: newEventTitle,
       date: newEventDate,
+      endDate: newEventEndDate,
       time: newEventTime || undefined,
       color: selectedColor,
       completed: false,
@@ -169,12 +195,15 @@ const ScheduleScreen: React.FC = () => {
                                 <p className="text-base font-bold truncate mb-1 text-text-main">{evt.title}</p>
                                 <div className="flex items-center text-text-muted text-sm">
                                     <span className="truncate">
-                                        {evt.date}{evt.time ? ` • ${evt.time}` : ''}
+                                        {evt.date !== (evt.endDate || evt.date)
+                                            ? `${evt.date} ~ ${evt.endDate}`
+                                            : evt.date}
+                                        {evt.time ? ` • ${evt.time}` : ''}
                                     </span>
                                     {evt.alarm && (
                                         <span className="ml-2 flex items-center text-xs text-orange-400 bg-orange-50 px-1.5 py-0.5 rounded">
                                             <span className="material-symbols-rounded text-[14px] mr-0.5">
-                                                {evt.alarm.type === 'vibrate' ? 'vibration' : 'notifications'}
+                                                {evt.alarm.type === 'vibrate' ? 'vibration' : (evt.alarm.type === 'both' ? 'notifications_active' : 'notifications')}
                                             </span>
                                         </span>
                                     )}
@@ -242,7 +271,12 @@ const ScheduleScreen: React.FC = () => {
                          if (!d) return <div key={i}></div>;
                          const isSelected = d.getDate() === selectedDate.getDate() && d.getMonth() === selectedDate.getMonth();
                          const dateKey = formatDateKey(d);
-                         const dayEvents = state.scheduleEvents.filter(e => e.date === dateKey && !e.completed);
+                         // Check if any event spans this day
+                         const dayEvents = state.scheduleEvents.filter(e => {
+                             const start = e.date;
+                             const end = e.endDate || e.date;
+                             return dateKey >= start && dateKey <= end && !e.completed;
+                         });
                          
                          return (
                              <button 
@@ -286,6 +320,9 @@ const ScheduleScreen: React.FC = () => {
                                      <p className="text-xs text-gray-500 flex items-center gap-1">
                                         {evt.time || 'All Day'}
                                         {evt.alarm && <span className="material-symbols-rounded text-[10px]">notifications_active</span>}
+                                        {evt.date !== (evt.endDate || evt.date) && (
+                                            <span className="ml-2 text-[10px] bg-gray-200 px-1 rounded">Multi-day</span>
+                                        )}
                                      </p>
                                  </div>
                                  <input 
@@ -327,33 +364,46 @@ const ScheduleScreen: React.FC = () => {
              />
 
              {/* Date & Time */}
-             <div className="flex gap-4 mb-4">
-                <input 
-                   type="date" 
-                   className="flex-1 p-4 bg-gray-50 rounded-xl border-none focus:ring-2 focus:ring-primary text-sm font-medium text-gray-600"
-                   value={newEventDate}
-                   onChange={e => setNewEventDate(e.target.value)}
-                />
-                <div className="flex-1 relative">
-                    <input 
-                    type="time" 
-                    className={`w-full h-full p-4 bg-gray-50 rounded-xl border-none focus:ring-2 focus:ring-primary text-sm font-medium ${!newEventTime ? 'text-gray-400' : 'text-gray-600'}`}
-                    value={newEventTime}
-                    onChange={e => setNewEventTime(e.target.value)}
-                    />
-                    {!newEventTime && (
-                        <span className="absolute inset-0 flex items-center px-4 pointer-events-none text-gray-400 text-sm">
-                            Time (Optional)
-                        </span>
-                    )}
-                    {newEventTime && (
-                        <button 
-                            onClick={() => setNewEventTime('')} 
-                            className="absolute right-2 top-1/2 -translate-y-1/2 p-1 bg-gray-200 rounded-full text-gray-500 hover:bg-gray-300"
-                        >
-                            <span className="material-symbols-rounded text-xs">close</span>
-                        </button>
-                    )}
+             <div className="flex flex-col gap-2 mb-4">
+                 <div className="flex gap-4">
+                    <div className="flex-1">
+                        <label className="block text-xs font-bold text-gray-400 mb-1">Start Date</label>
+                        <input
+                            type="date"
+                            className="w-full p-4 bg-gray-50 rounded-xl border-none focus:ring-2 focus:ring-primary text-sm font-medium text-gray-600"
+                            value={newEventDate}
+                            onChange={e => setNewEventDate(e.target.value)}
+                        />
+                    </div>
+                    <div className="flex-1">
+                        <label className="block text-xs font-bold text-gray-400 mb-1">End Date</label>
+                        <input
+                            type="date"
+                            className="w-full p-4 bg-gray-50 rounded-xl border-none focus:ring-2 focus:ring-primary text-sm font-medium text-gray-600"
+                            value={newEventEndDate}
+                            onChange={e => setNewEventEndDate(e.target.value)}
+                        />
+                    </div>
+                 </div>
+
+                 <div className="relative">
+                    <label className="block text-xs font-bold text-gray-400 mb-1">Time (End Date)</label>
+                    <div className="relative">
+                        <input
+                        type="time"
+                        className={`w-full p-4 bg-gray-50 rounded-xl border-none focus:ring-2 focus:ring-primary text-sm font-medium ${!newEventTime ? 'text-gray-400' : 'text-gray-600'}`}
+                        value={newEventTime}
+                        onChange={e => setNewEventTime(e.target.value)}
+                        />
+                        {newEventTime && (
+                            <button
+                                onClick={() => setNewEventTime('')}
+                                className="absolute right-2 top-1/2 -translate-y-1/2 p-1 bg-gray-200 rounded-full text-gray-500 hover:bg-gray-300"
+                            >
+                                <span className="material-symbols-rounded text-xs">close</span>
+                            </button>
+                        )}
+                    </div>
                 </div>
              </div>
 
@@ -372,6 +422,8 @@ const ScheduleScreen: React.FC = () => {
                             { label: '10 min', val: 10 },
                             { label: '30 min', val: 30 },
                             { label: '1 hour', val: 60 },
+                            { label: '2 hours', val: 120 },
+                            { label: '3 hours', val: 180 },
                         ].map((opt) => (
                             <button
                                 key={opt.val}
@@ -398,6 +450,13 @@ const ScheduleScreen: React.FC = () => {
                         >
                             <span className="material-symbols-rounded text-sm">vibration</span> Vibration
                         </button>
+                        <div className="w-px h-4 bg-gray-100 mx-1"></div>
+                         <button
+                             onClick={() => setAlarmType('both')}
+                             className={`flex-1 py-2 rounded-md flex items-center justify-center gap-1 text-xs font-bold transition-all ${alarmType === 'both' ? 'bg-purple-50 text-purple-600' : 'text-gray-400'}`}
+                        >
+                            <span className="material-symbols-rounded text-sm">notifications_active</span> Both
+                        </button>
                      </div>
                  </div>
              )}
@@ -419,20 +478,22 @@ const ScheduleScreen: React.FC = () => {
              </div>
 
              {/* Actions */}
-             <div className="flex gap-4 mb-4 sm:mb-0">
-                <button 
-                   onClick={() => setShowModal(false)}
-                   className="flex-1 py-4 rounded-xl font-bold text-gray-500 hover:bg-gray-100 transition-colors"
-                >
-                    Cancel
-                </button>
-                <button 
-                   onClick={handleSaveEvent}
-                   className="flex-1 py-4 rounded-xl font-bold bg-primary text-black shadow-lg shadow-primary/30 active:scale-95 transition-transform"
-                >
-                    {editId ? 'Save Changes' : 'Add Event'}
-                </button>
-             </div>
+             {!isKeyboardOpen && (
+               <div className="flex gap-4 mb-4 sm:mb-0">
+                  <button
+                     onClick={() => setShowModal(false)}
+                     className="flex-1 py-4 rounded-xl font-bold text-gray-500 hover:bg-gray-100 transition-colors"
+                  >
+                      Cancel
+                  </button>
+                  <button
+                     onClick={handleSaveEvent}
+                     className="flex-1 py-4 rounded-xl font-bold bg-primary text-black shadow-lg shadow-primary/30 active:scale-95 transition-transform"
+                  >
+                      {editId ? 'Save Changes' : 'Add Event'}
+                  </button>
+               </div>
+             )}
           </div>
         </div>
       )}

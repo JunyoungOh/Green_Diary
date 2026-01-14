@@ -1,15 +1,33 @@
 import React, { useState, useEffect } from 'react';
+import { App as CapacitorApp } from '@capacitor/app';
 import { useApp } from '../context/AppContext';
 import { formatDateKey, getFullDateString } from '../utils/dateUtils';
 import { DiaryEntry } from '../types';
 
 const CalendarScreen: React.FC = () => {
-  const { state, addDiaryEntry, deleteDiaryEntry } = useApp();
+  const { state, addDiaryEntry, deleteDiaryEntry, isKeyboardOpen, setIsModalOpen: setGlobalModalOpen } = useApp();
   const [currentDate, setCurrentDate] = useState(new Date());
   const [selectedDate, setSelectedDate] = useState<Date>(new Date());
   
   // Modal State
   const [isModalOpen, setIsModalOpen] = useState(false);
+
+  useEffect(() => {
+    setGlobalModalOpen(isModalOpen);
+
+    let backListener: Promise<any>;
+    if (isModalOpen) {
+      backListener = CapacitorApp.addListener('backButton', () => {
+        setIsModalOpen(false);
+      });
+    }
+
+    return () => {
+      if (backListener) {
+        backListener.then(h => h.remove());
+      }
+    };
+  }, [isModalOpen, setGlobalModalOpen]);
   const [editMood, setEditMood] = useState('Happy');
   const [editText, setEditText] = useState('');
   const [editImages, setEditImages] = useState<string[]>([]);
@@ -393,28 +411,30 @@ const CalendarScreen: React.FC = () => {
              </div>
 
              {/* Footer Buttons */}
-             <div className="flex gap-4 pt-4 mt-auto border-t border-gray-100">
-                {selectedEntry && (
-                    <button 
-                       onClick={handleDeleteEntry}
-                       className="p-4 rounded-xl font-bold bg-red-50 text-red-500 hover:bg-red-100 transition-colors flex items-center justify-center"
-                    >
-                        <span className="material-symbols-rounded">delete</span>
-                    </button>
-                )}
-                <button 
-                   onClick={() => setIsModalOpen(false)}
-                   className="flex-1 py-4 rounded-xl font-bold text-gray-500 hover:bg-gray-100 transition-colors"
-                >
-                    Cancel
-                </button>
-                <button 
-                   onClick={saveEntry}
-                   className="flex-1 py-4 rounded-xl font-bold bg-primary text-black shadow-lg shadow-primary/30 active:scale-95 transition-transform"
-                >
-                    Save Diary
-                </button>
-             </div>
+             {!isKeyboardOpen && (
+               <div className="flex gap-4 pt-4 mt-auto border-t border-gray-100">
+                  {selectedEntry && (
+                      <button
+                         onClick={handleDeleteEntry}
+                         className="p-4 rounded-xl font-bold bg-red-50 text-red-500 hover:bg-red-100 transition-colors flex items-center justify-center"
+                      >
+                          <span className="material-symbols-rounded">delete</span>
+                      </button>
+                  )}
+                  <button
+                     onClick={() => setIsModalOpen(false)}
+                     className="flex-1 py-4 rounded-xl font-bold text-gray-500 hover:bg-gray-100 transition-colors"
+                  >
+                      Cancel
+                  </button>
+                  <button
+                     onClick={saveEntry}
+                     className="flex-1 py-4 rounded-xl font-bold bg-primary text-black shadow-lg shadow-primary/30 active:scale-95 transition-transform"
+                  >
+                      Save Diary
+                  </button>
+               </div>
+             )}
           </div>
         </div>
       )}

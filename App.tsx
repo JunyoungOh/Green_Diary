@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
-import { Keyboard } from '@capacitor/keyboard';
+import { App as CapacitorApp } from '@capacitor/app';
 import { Capacitor } from '@capacitor/core';
+import { useApp } from './context/AppContext';
 import BottomNav from './components/BottomNav';
 import DiaryScreen from './components/DiaryScreen';
 import CalendarScreen from './components/CalendarScreen';
@@ -16,26 +17,33 @@ const App: React.FC = () => {
     return (saved as Tab) || Tab.Diary;
   });
 
+  const { isKeyboardOpen, isModalOpen } = useApp();
+
   useEffect(() => {
     localStorage.setItem('activeTab', activeTab);
   }, [activeTab]);
 
-  const [isKeyboardOpen, setIsKeyboardOpen] = useState(false);
-
+  // Back Button Logic
   useEffect(() => {
     if (Capacitor.isNativePlatform()) {
-      Keyboard.addListener('keyboardWillShow', () => {
-        setIsKeyboardOpen(true);
-      });
-      Keyboard.addListener('keyboardWillHide', () => {
-        setIsKeyboardOpen(false);
+      const backListener = CapacitorApp.addListener('backButton', () => {
+        // If a modal is open, the specific component handles the back button to close it.
+        // We only handle navigation here if NO modal is open.
+        if (!isModalOpen) {
+          if (activeTab !== Tab.Diary) {
+            setActiveTab(Tab.Diary);
+          } else {
+            // If on Diary tab and no modal, exit app
+            CapacitorApp.exitApp();
+          }
+        }
       });
 
       return () => {
-        Keyboard.removeAllListeners();
+        backListener.then(h => h.remove());
       };
     }
-  }, []);
+  }, [isModalOpen, activeTab]);
 
   const renderScreen = () => {
     switch (activeTab) {
@@ -59,6 +67,7 @@ const App: React.FC = () => {
       <main className="flex-1 h-full w-full overflow-hidden relative">
         {renderScreen()}
       </main>
+      {/* Hide BottomNav if keyboard is open to prevent it from riding up */}
       {!isKeyboardOpen && <BottomNav activeTab={activeTab} onTabChange={setActiveTab} />}
     </div>
   );

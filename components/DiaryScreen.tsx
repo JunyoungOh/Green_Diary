@@ -7,7 +7,7 @@ import { formatDateKey, getDayName, getMonthName } from '../utils/dateUtils';
 import { BackupData } from '../types';
 
 const DiaryScreen: React.FC = () => {
-  const { getDiaryEntry, addDiaryEntry, state, exportData, importData } = useApp();
+  const { getDiaryEntry, addDiaryEntry, state, exportData, importData, isKeyboardOpen } = useApp();
   const today = new Date();
   const dateKey = formatDateKey(today);
 
@@ -32,11 +32,12 @@ const DiaryScreen: React.FC = () => {
 
   useEffect(() => {
     if (Capacitor.isNativePlatform()) {
-      Keyboard.addListener('keyboardDidShow', () => {
+      const listener = Keyboard.addListener('keyboardDidShow', () => {
         scrollToInput();
       });
       return () => {
-        Keyboard.removeAllListeners();
+        // Fix: Remove only this listener, not all
+        listener.then(h => h.remove());
       };
     }
   }, []);
@@ -443,12 +444,14 @@ const DiaryScreen: React.FC = () => {
         </div>
 
         {/* Save Button (Moved from Header) */}
-        <button 
-          onClick={handleSave}
-          className={`w-full py-4 rounded-xl font-bold text-black shadow-lg shadow-primary/30 active:scale-95 transition-all duration-300 mb-8 sm:mb-8 ${isSaved ? 'bg-black text-white' : 'bg-primary'}`}
-        >
-          {isSaved ? 'Entry Saved!' : 'Save Entry'}
-        </button>
+        {!isKeyboardOpen && (
+          <button
+            onClick={handleSave}
+            className={`w-full py-4 rounded-xl font-bold text-black shadow-lg shadow-primary/30 active:scale-95 transition-all duration-300 mb-8 sm:mb-8 ${isSaved ? 'bg-black text-white' : 'bg-primary'}`}
+          >
+            {isSaved ? 'Entry Saved!' : 'Save Entry'}
+          </button>
+        )}
 
         {/* Thumbnail Gallery (Subsequent Images) */}
         {images.length > 0 && (
