@@ -732,7 +732,7 @@ const DiaryScreen: React.FC = () => {
              <div className="flex items-center justify-between mb-2">
                 <h3 className="text-sm font-bold text-gray-400 uppercase tracking-wider">More Memories</h3>
              </div>
-             <div className="flex gap-3 overflow-x-auto no-scrollbar pb-2 items-center">
+             <div className="flex gap-3 overflow-x-auto no-scrollbar py-4 px-6 -mx-6 items-center">
                 {images.map((img, idx) => {
                   const isMain = idx === 0;
                   return (

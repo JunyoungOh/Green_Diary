@@ -60,7 +60,7 @@ const ScheduleScreen: React.FC = () => {
   const [selectedColor, setSelectedColor] = useState('bg-green-400');
   
   // Alarm State
-  const [alarmOffset, setAlarmOffset] = useState<number>(10); // Default 10 mins
+  const [alarmDuration, setAlarmDuration] = useState<number>(1); // Default 1 min
   const [alarmType, setAlarmType] = useState<'sound' | 'vibrate' | 'both'>('sound');
 
   const colors = [
@@ -109,7 +109,7 @@ const ScheduleScreen: React.FC = () => {
     setNewEventEndDate(formatDateKey(new Date()));
     setNewEventTime('');
     setSelectedColor('bg-green-400');
-    setAlarmOffset(10);
+    setAlarmDuration(1);
     setAlarmType('sound');
     setEditId(null);
   };
@@ -130,10 +130,10 @@ const ScheduleScreen: React.FC = () => {
     setNewEventTime(evt.time || '');
     setSelectedColor(evt.color);
     if (evt.alarm) {
-        setAlarmOffset(evt.alarm.offset);
+        setAlarmDuration(evt.alarm.duration);
         setAlarmType(evt.alarm.type);
     } else {
-        setAlarmOffset(10);
+        setAlarmDuration(1);
         setAlarmType('sound');
     }
     setShowModal(true);
@@ -143,7 +143,7 @@ const ScheduleScreen: React.FC = () => {
     if (!newEventTitle) return;
 
     const alarmData = newEventTime ? {
-        offset: alarmOffset,
+        duration: alarmDuration,
         type: alarmType
     } : undefined;
 
@@ -169,9 +169,9 @@ const ScheduleScreen: React.FC = () => {
   };
 
   return (
-    <div className="flex flex-col h-full bg-[#f6f8f6] pb-24 relative overflow-hidden">
+    <div className="flex flex-col h-full bg-surface pb-24 relative overflow-hidden">
        {/* Top Header */}
-      <header className="flex items-center justify-between px-6 py-4 pt-8 sticky top-0 z-20 bg-[#f6f8f6]/95 backdrop-blur-md">
+      <header className="flex items-center justify-between px-6 py-4 pt-8 sticky top-0 z-20 bg-surface/95 backdrop-blur-md">
         <h2 className="text-2xl font-bold tracking-tight text-text-main">My Schedule</h2>
       </header>
 
@@ -210,8 +210,8 @@ const ScheduleScreen: React.FC = () => {
                         >
                             <div className={`w-1.5 h-12 rounded-full ${evt.color} mr-4 shrink-0`}></div>
                             <div className="flex-1 min-w-0">
-                                <p className="text-base font-bold truncate mb-1 text-text-main">{evt.title}</p>
-                                <div className="flex items-center text-text-muted text-sm">
+                                <p className="text-base font-bold truncate mb-1 text-gray-900">{evt.title}</p>
+                                <div className="flex items-center text-gray-500 text-sm">
                                     <span className="truncate">
                                         {evt.date !== (evt.endDate || evt.date)
                                             ? `${evt.date} ~ ${evt.endDate}`
@@ -328,7 +328,7 @@ const ScheduleScreen: React.FC = () => {
                              <div 
                                 key={evt.id} 
                                 onClick={() => handleOpenEdit(evt)}
-                                className="flex items-center p-4 bg-[#f6f8f6] rounded-2xl cursor-pointer active:scale-[0.99] transition-transform"
+                                className="flex items-center p-4 bg-surface rounded-2xl cursor-pointer active:scale-[0.99] transition-transform"
                              >
                                  <div className={`w-1 h-10 rounded-full ${evt.color} mr-4`}></div>
                                  <div className="flex-1">
@@ -368,13 +368,13 @@ const ScheduleScreen: React.FC = () => {
       {showModal && (
         <div className="absolute inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-end sm:items-center justify-center">
           <div className="bg-white w-full max-w-md rounded-t-[2rem] sm:rounded-[2rem] p-6 pb-safe animate-slide-up shadow-2xl overflow-y-auto max-h-[90%]">
-             <h3 className="text-xl font-bold mb-6">{editId ? 'Edit Event' : 'New Event'}</h3>
+             <h3 className="text-xl font-bold mb-6 text-gray-900">{editId ? 'Edit Event' : 'New Event'}</h3>
              
              {/* Title */}
              <input 
                type="text" 
                placeholder="Event Title" 
-               className="w-full p-4 bg-gray-50 rounded-xl border-none mb-4 focus:ring-2 focus:ring-primary font-bold"
+               className="w-full p-4 bg-gray-50 rounded-xl border-none mb-4 focus:ring-2 focus:ring-primary font-bold text-gray-900"
                value={newEventTitle}
                onChange={e => setNewEventTitle(e.target.value)}
              />
@@ -425,26 +425,24 @@ const ScheduleScreen: React.FC = () => {
 
              {/* Alarm Settings (Conditional) */}
              {newEventTime && (
-                 <div className="mb-6 p-4 bg-[#f8fcf8] border border-green-100/50 rounded-xl animate-fade-in">
+                 <div className="mb-6 p-4 bg-surface border border-green-100/50 rounded-xl animate-fade-in">
                      <h4 className="text-sm font-bold text-text-muted mb-3 flex items-center gap-1">
                         <span className="material-symbols-rounded text-base">notifications_active</span>
-                        Alarm Settings
+                        Alarm Duration
                      </h4>
                      
-                     {/* Offset Selection */}
-                     <div className="grid grid-cols-3 gap-2 mb-4">
+                     {/* Duration Selection */}
+                     <div className="grid grid-cols-4 gap-2 mb-4">
                         {[
-                            { label: 'On time', val: 0 },
+                            { label: '1 min', val: 1 },
+                            { label: '3 min', val: 3 },
+                            { label: '5 min', val: 5 },
                             { label: '10 min', val: 10 },
-                            { label: '30 min', val: 30 },
-                            { label: '1 hour', val: 60 },
-                            { label: '2 hours', val: 120 },
-                            { label: '3 hours', val: 180 },
                         ].map((opt) => (
                             <button
                                 key={opt.val}
-                                onClick={() => setAlarmOffset(opt.val)}
-                                className={`py-2 px-1 rounded-lg text-xs font-bold transition-all ${alarmOffset === opt.val ? 'bg-primary text-black shadow-sm' : 'bg-white border border-gray-100 text-gray-500'}`}
+                                onClick={() => setAlarmDuration(opt.val)}
+                                className={`py-2 px-1 rounded-lg text-xs font-bold transition-all ${alarmDuration === opt.val ? 'bg-primary text-black shadow-sm' : 'bg-white border border-gray-100 text-gray-500'}`}
                             >
                                 {opt.label}
                             </button>
