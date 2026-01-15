@@ -222,26 +222,15 @@ const DiaryScreen: React.FC = () => {
       const backup = await exportData();
       const jsonString = JSON.stringify(backup, null, 2);
       
-      const date = new Date().toISOString().split('T')[0];
-      const filename = `greenday_backup_${date}.json`;
+      const now = new Date();
+      const date = now.toISOString().split('T')[0];
+      const time = now.toTimeString().split(' ')[0].replace(/:/g, '');
+      const filename = `greenday_backup_${date}_${time}.json`;
       
       if (Capacitor.isNativePlatform()) {
         // For Capacitor native apps, save to Documents directory
         try {
-          // First, try to save to Downloads/Documents directory which persists after app deletion
-          const result = await Filesystem.writeFile({
-            path: `Download/${filename}`,
-            data: jsonString,
-            directory: Directory.ExternalStorage,
-            encoding: Encoding.UTF8,
-            recursive: true,
-          });
-          
-          setBackupPath(result.uri || 'Download/' + filename);
-          setShowBackupModal(true);
-        } catch (externalError) {
-          // Fallback to Documents directory if ExternalStorage fails
-          console.log('External storage failed, trying Documents:', externalError);
+          // First, try to save to Documents directory which is more reliable on newer Android versions
           const result = await Filesystem.writeFile({
             path: filename,
             data: jsonString,
@@ -252,6 +241,24 @@ const DiaryScreen: React.FC = () => {
           
           setBackupPath(`Documents/${filename}`);
           setShowBackupModal(true);
+        } catch (documentsError) {
+          // Fallback to Downloads directory (ExternalStorage) if Documents fails
+          console.log('Documents storage failed, trying ExternalStorage/Download:', documentsError);
+          try {
+            const result = await Filesystem.writeFile({
+              path: `Download/${filename}`,
+              data: jsonString,
+              directory: Directory.ExternalStorage,
+              encoding: Encoding.UTF8,
+              recursive: true,
+            });
+
+            setBackupPath(result.uri || 'Download/' + filename);
+            setShowBackupModal(true);
+          } catch (externalError) {
+            console.error('All backup attempts failed:', externalError);
+            throw externalError;
+          }
         }
       } else {
         // For web browsers, use standard download
