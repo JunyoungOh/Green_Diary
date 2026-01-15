@@ -6,7 +6,7 @@ import { App as CapacitorApp } from '@capacitor/app';
 import { Haptics, ImpactStyle } from '@capacitor/haptics';
 import { useApp } from '../context/AppContext';
 import { formatDateKey, getDayName, getMonthName } from '../utils/dateUtils';
-import { saveImageToFilesystem, getImageSrc, compressImage } from '../utils/imageUtils';
+import { saveImageToFilesystem, getImageSrc, compressImage, deleteImageFromFilesystem } from '../utils/imageUtils';
 import { BackupData } from '../types';
 import ImageViewerModal from './ImageViewerModal';
 
@@ -173,7 +173,11 @@ const DiaryScreen: React.FC = () => {
     }
   };
 
-  const removeImage = (index: number) => {
+  const removeImage = async (index: number) => {
+    const imagePath = images[index];
+    if (imagePath) {
+      await deleteImageFromFilesystem(imagePath);
+    }
     setImages(prev => prev.filter((_, i) => i !== index));
   };
 
@@ -244,7 +248,7 @@ const DiaryScreen: React.FC = () => {
             encoding: Encoding.UTF8,
           });
           
-          setBackupPath(`문서/${filename}`);
+          setBackupPath(`Documents/${filename}`);
           setShowBackupModal(true);
         }
       } else {
@@ -376,7 +380,7 @@ const DiaryScreen: React.FC = () => {
         <div 
           className={`fixed top-4 left-1/2 -translate-x-1/2 px-6 py-3 rounded-xl shadow-lg z-50 transition-all duration-300 ${
             backupMessage.type === 'success' 
-              ? 'bg-green-500 text-white' 
+              ? 'bg-primary text-black'
               : 'bg-red-500 text-white'
           }`}
         >
@@ -387,18 +391,18 @@ const DiaryScreen: React.FC = () => {
       {/* Backup Success Modal */}
       {showBackupModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-6 animate-fade-in" onClick={() => setShowBackupModal(false)}>
-          <div className="bg-white rounded-2xl p-6 w-full max-w-sm shadow-xl text-center" onClick={e => e.stopPropagation()}>
-             <div className="w-16 h-16 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-4">
-               <span className="material-symbols-rounded text-green-600 text-3xl">check_circle</span>
+          <div className="bg-surface rounded-2xl p-6 w-full max-w-sm shadow-xl text-center" onClick={e => e.stopPropagation()}>
+             <div className="w-16 h-16 bg-primary rounded-full flex items-center justify-center mx-auto mb-4">
+               <span className="material-symbols-rounded text-primary-dark text-3xl">check_circle</span>
              </div>
-             <h3 className="text-lg font-bold text-gray-800 mb-2">백업 파일 생성 성공!</h3>
-             <p className="text-sm text-gray-500 mb-4 break-all bg-gray-50 p-3 rounded-lg border border-gray-100 text-left">
+             <h3 className="text-lg font-bold text-text-main mb-2">백업 파일 생성 성공!</h3>
+             <p className="text-sm text-text-muted mb-4 break-all bg-surface p-3 rounded-lg border border-gray-100 text-left">
                <span className="block text-xs text-gray-400 mb-1">저장 경로:</span>
                {backupPath}
              </p>
              <button
                onClick={() => setShowBackupModal(false)}
-               className="w-full py-3 bg-primary text-black rounded-xl font-bold hover:bg-green-400 transition-colors"
+               className="w-full py-3 bg-primary text-black rounded-xl font-bold hover:brightness-110 transition-colors"
              >
                확인
              </button>
@@ -410,22 +414,22 @@ const DiaryScreen: React.FC = () => {
         /* Settings Screen */
         <div className="px-6 space-y-6 pb-8">
           <div className="pt-4 pb-4 text-center">
-            <h1 className="text-2xl font-bold text-gray-800">설정</h1>
-            <p className="text-gray-500 mt-1">보안 및 데이터 관리</p>
+            <h1 className="text-2xl font-bold text-text-main">설정</h1>
+            <p className="text-text-muted mt-1">보안 및 데이터 관리</p>
           </div>
 
           {/* Security Section */}
-          <div className="bg-white rounded-2xl p-5 shadow-sm border border-gray-100">
-            <h2 className="text-lg font-semibold text-gray-800 mb-2 flex items-center gap-2">
+          <div className="bg-surface rounded-2xl p-5 shadow-sm border border-gray-100">
+            <h2 className="text-lg font-semibold text-text-main mb-2 flex items-center gap-2">
               <span className="material-symbols-rounded text-primary">security</span>
               보안 설정
             </h2>
             <div className="mt-4">
               {state.userProfile.password ? (
-                <div className="flex items-center justify-between p-3 bg-green-50 rounded-xl border border-green-100">
+                <div className="flex items-center justify-between p-3 bg-surface rounded-xl border border-gray-100">
                   <div className="flex items-center gap-2">
-                    <span className="material-symbols-rounded text-green-600">lock</span>
-                    <span className="text-sm font-bold text-green-700">비밀번호 설정됨</span>
+                    <span className="material-symbols-rounded text-primary-dark">lock</span>
+                    <span className="text-sm font-bold text-primary-dark">비밀번호 설정됨</span>
                   </div>
                   <button
                     onClick={handleRemovePassword}
@@ -439,19 +443,19 @@ const DiaryScreen: React.FC = () => {
                    {!isSettingPassword ? (
                      <button
                        onClick={() => setIsSettingPassword(true)}
-                       className="w-full py-3 px-4 bg-gray-50 text-gray-700 rounded-xl font-medium hover:bg-gray-100 transition-all border border-gray-200"
+                       className="w-full py-3 px-4 bg-surface text-gray-700 rounded-xl font-medium hover:bg-gray-100 transition-all border border-gray-200"
                      >
                        비밀번호 설정하기
                      </button>
                    ) : (
-                     <div className="bg-gray-50 p-4 rounded-xl space-y-3 animate-fade-in">
+                     <div className="bg-surface p-4 rounded-xl space-y-3 animate-fade-in">
                         <input
                           type="password"
                           placeholder="새 비밀번호 (4자리)"
                           maxLength={4}
                           value={passwordInput}
                           onChange={e => setPasswordInput(e.target.value)}
-                          className="w-full p-3 bg-white border border-gray-200 rounded-lg text-sm"
+                          className="w-full p-3 bg-surface border border-gray-200 rounded-lg text-sm"
                         />
                         <input
                           type="password"
@@ -459,12 +463,12 @@ const DiaryScreen: React.FC = () => {
                           maxLength={4}
                           value={confirmPasswordInput}
                           onChange={e => setConfirmPasswordInput(e.target.value)}
-                          className="w-full p-3 bg-white border border-gray-200 rounded-lg text-sm"
+                          className="w-full p-3 bg-surface border border-gray-200 rounded-lg text-sm"
                         />
                         <div className="flex gap-2">
                           <button
                             onClick={() => setIsSettingPassword(false)}
-                            className="flex-1 py-2 bg-white border border-gray-200 rounded-lg text-xs font-bold text-gray-500"
+                            className="flex-1 py-2 bg-surface border border-gray-200 rounded-lg text-xs font-bold text-text-muted"
                           >
                             취소
                           </button>
@@ -484,8 +488,8 @@ const DiaryScreen: React.FC = () => {
           </div>
 
           {/* Theme Settings */}
-          <div className="bg-white rounded-2xl p-5 shadow-sm border border-gray-100">
-             <h2 className="text-lg font-semibold text-gray-800 mb-4 flex items-center gap-2">
+          <div className="bg-surface rounded-2xl p-5 shadow-sm border border-gray-100">
+             <h2 className="text-lg font-semibold text-text-main mb-4 flex items-center gap-2">
                <span className="material-symbols-rounded text-primary">palette</span>
                컬러 테마
              </h2>
@@ -500,15 +504,15 @@ const DiaryScreen: React.FC = () => {
                    onClick={() => updateUserProfile({ ...state.userProfile, theme: theme.id as any })}
                    className={`flex flex-col items-center gap-2 p-3 rounded-xl border transition-all ${
                      (state.userProfile.theme || 'green') === theme.id
-                       ? 'bg-gray-50 border-primary ring-1 ring-primary'
-                       : 'bg-white border-gray-100 hover:bg-gray-50'
+                       ? 'bg-surface border-primary ring-1 ring-primary'
+                       : 'bg-surface border-gray-100 hover:bg-surface'
                    }`}
                  >
                    <div
                       className="w-8 h-8 rounded-full shadow-sm border border-gray-100"
                       style={{ backgroundColor: theme.color }}
                    ></div>
-                   <span className={`text-xs font-bold ${(state.userProfile.theme || 'green') === theme.id ? 'text-gray-900' : 'text-gray-500'}`}>
+                   <span className={`text-xs font-bold ${(state.userProfile.theme || 'green') === theme.id ? 'text-text-main' : 'text-text-muted'}`}>
                      {theme.name}
                    </span>
                  </button>
@@ -517,19 +521,19 @@ const DiaryScreen: React.FC = () => {
           </div>
 
           {/* Image Compression Settings */}
-          <div className="bg-white rounded-2xl p-5 shadow-sm border border-gray-100">
-            <h2 className="text-lg font-semibold text-gray-800 mb-4 flex items-center gap-2">
+          <div className="bg-surface rounded-2xl p-5 shadow-sm border border-gray-100">
+            <h2 className="text-lg font-semibold text-text-main mb-4 flex items-center gap-2">
               <span className="material-symbols-rounded text-primary">image</span>
               이미지 설정
             </h2>
-            <div className="flex items-center justify-between p-3 bg-gray-50 rounded-xl">
+            <div className="flex items-center justify-between p-3 bg-surface rounded-xl">
                <div className="flex items-center gap-2">
-                 <div className="p-2 bg-white rounded-lg shadow-sm">
-                   <span className="material-symbols-rounded text-gray-600">compress</span>
+                 <div className="p-2 bg-surface rounded-lg shadow-sm">
+                   <span className="material-symbols-rounded text-text-muted">compress</span>
                  </div>
                  <div>
-                   <p className="font-bold text-gray-800 text-sm">이미지 자동 압축</p>
-                   <p className="text-xs text-gray-500">저장 용량을 절약합니다</p>
+                   <p className="font-bold text-text-main text-sm">이미지 자동 압축</p>
+                   <p className="text-xs text-text-muted">저장 용량을 절약합니다</p>
                  </div>
                </div>
                <label className="relative inline-flex items-center cursor-pointer">
@@ -539,45 +543,45 @@ const DiaryScreen: React.FC = () => {
                     checked={state.userProfile.compressImages || false}
                     onChange={(e) => updateUserProfile({ ...state.userProfile, compressImages: e.target.checked })}
                  />
-                 <div className="w-11 h-6 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full rtl:peer-checked:after:-translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary"></div>
+                 <div className="w-11 h-6 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full rtl:peer-checked:after:-translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-surface after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary"></div>
                </label>
             </div>
           </div>
 
           {/* Data Summary Card */}
-          <div className="bg-white rounded-2xl p-5 shadow-sm border border-gray-100">
-            <h2 className="text-lg font-semibold text-gray-800 mb-4 flex items-center gap-2">
+          <div className="bg-surface rounded-2xl p-5 shadow-sm border border-gray-100">
+            <h2 className="text-lg font-semibold text-text-main mb-4 flex items-center gap-2">
               <span className="material-symbols-rounded text-primary">database</span>
               현재 데이터
             </h2>
             <div className="grid grid-cols-3 gap-4">
-              <div className="text-center p-3 bg-gray-50 rounded-xl">
+              <div className="text-center p-3 bg-surface rounded-xl">
                 <div className="text-2xl font-bold text-primary">{getDataSummary().diaries}</div>
-                <div className="text-sm text-gray-500">일기</div>
+                <div className="text-sm text-text-muted">일기</div>
               </div>
-              <div className="text-center p-3 bg-gray-50 rounded-xl">
+              <div className="text-center p-3 bg-surface rounded-xl">
                 <div className="text-2xl font-bold text-blue-500">{getDataSummary().schedules}</div>
-                <div className="text-sm text-gray-500">일정</div>
+                <div className="text-sm text-text-muted">일정</div>
               </div>
-              <div className="text-center p-3 bg-gray-50 rounded-xl">
+              <div className="text-center p-3 bg-surface rounded-xl">
                 <div className="text-2xl font-bold text-amber-500">{getDataSummary().notes}</div>
-                <div className="text-sm text-gray-500">노트</div>
+                <div className="text-sm text-text-muted">노트</div>
               </div>
             </div>
           </div>
 
           {/* Export Section */}
-          <div className="bg-white rounded-2xl p-5 shadow-sm border border-gray-100">
-            <h2 className="text-lg font-semibold text-gray-800 mb-2 flex items-center gap-2">
+          <div className="bg-surface rounded-2xl p-5 shadow-sm border border-gray-100">
+            <h2 className="text-lg font-semibold text-text-main mb-2 flex items-center gap-2">
               <span className="material-symbols-rounded text-primary">cloud_download</span>
               백업 내보내기
             </h2>
-            <p className="text-sm text-gray-500 mb-4">
+            <p className="text-sm text-text-muted mb-4">
               모든 데이터를 JSON 파일로 다운로드합니다.
             </p>
             <button
               onClick={handleExport}
-              className="w-full py-3 px-4 bg-primary text-black rounded-xl font-medium hover:bg-green-400 active:scale-[0.98] transition-all flex items-center justify-center gap-2"
+              className="w-full py-3 px-4 bg-primary text-black rounded-xl font-medium hover:brightness-110 active:scale-[0.98] transition-all flex items-center justify-center gap-2"
             >
               <span className="material-symbols-rounded">download</span>
               백업 파일 내보내기
@@ -585,12 +589,12 @@ const DiaryScreen: React.FC = () => {
           </div>
 
           {/* Import Section */}
-          <div className="bg-white rounded-2xl p-5 shadow-sm border border-gray-100">
-            <h2 className="text-lg font-semibold text-gray-800 mb-2 flex items-center gap-2">
+          <div className="bg-surface rounded-2xl p-5 shadow-sm border border-gray-100">
+            <h2 className="text-lg font-semibold text-text-main mb-2 flex items-center gap-2">
               <span className="material-symbols-rounded text-blue-500">cloud_upload</span>
               백업 불러오기
             </h2>
-            <p className="text-sm text-gray-500 mb-4">
+            <p className="text-sm text-text-muted mb-4">
               이전에 내보낸 백업 파일을 선택하여 데이터를 복원합니다.
             </p>
             <div className="bg-amber-50 border border-amber-200 rounded-xl p-3 mb-4">
@@ -609,11 +613,11 @@ const DiaryScreen: React.FC = () => {
           </div>
 
           {/* App Info */}
-          <div className="bg-gray-50 rounded-2xl p-5">
+          <div className="bg-surface rounded-2xl p-5">
             <div className="text-center text-gray-400 text-sm">
               <div className="flex items-center justify-center gap-2 mb-2">
                 <span className="text-2xl">🌿</span>
-                <span className="font-semibold text-gray-600">GreenDay Diary</span>
+                <span className="font-semibold text-text-muted">GreenDay Diary</span>
               </div>
               <p>버전 1.0.0</p>
             </div>
@@ -636,7 +640,7 @@ const DiaryScreen: React.FC = () => {
                 onClick={() => handleMoodSelect(m.label)}
                 className={`group relative flex flex-col items-center justify-center gap-3 min-w-[80px] snap-center transition-all duration-300 ${isSelected ? 'scale-105' : 'opacity-60 hover:opacity-100'}`}
               >
-                <div className={`size-16 rounded-full flex items-center justify-center shadow-lg transition-all duration-300 ${isSelected ? 'bg-primary ring-4 ring-white shadow-primary/30' : 'bg-white border border-gray-100'}`}>
+                <div className={`size-16 rounded-full flex items-center justify-center shadow-lg transition-all duration-300 ${isSelected ? 'bg-primary ring-4 ring-white shadow-primary/30' : 'bg-surface border border-gray-100'}`}>
                   <span className={`material-symbols-rounded text-[32px] ${isSelected ? 'text-black icon-filled' : 'text-text-main'}`}>
                     {m.icon}
                   </span>
@@ -688,8 +692,8 @@ const DiaryScreen: React.FC = () => {
               </button>
             </div>
           ) : (
-            <div className="w-full aspect-[4/3] rounded-[2rem] bg-white border-2 border-dashed border-gray-200 flex flex-col items-center justify-center gap-3 hover:border-primary hover:bg-green-50/30 transition-all duration-300">
-              <div className="size-14 rounded-full bg-green-50 flex items-center justify-center text-primary">
+            <div className="w-full aspect-[4/3] rounded-[2rem] bg-surface border-2 border-dashed border-gray-200 flex flex-col items-center justify-center gap-3 hover:border-primary hover:bg-surface transition-all duration-300">
+              <div className="size-14 rounded-full bg-surface flex items-center justify-center text-primary">
                 <span className="material-symbols-rounded text-[32px]">add_a_photo</span>
               </div>
               <p className="text-text-muted font-medium">Tap to capture a memory</p>
@@ -703,7 +707,7 @@ const DiaryScreen: React.FC = () => {
         <div className="flex items-center justify-between mb-4">
           <h2 className="text-lg font-bold text-text-main">Daily Entry</h2>
         </div>
-        <div className="relative rounded-[2rem] bg-white shadow-soft p-1 transition-shadow hover:shadow-md h-[250px] mb-4 overflow-hidden">
+        <div className="relative rounded-[2rem] bg-surface shadow-soft p-1 transition-shadow hover:shadow-md h-[250px] mb-4 overflow-hidden">
           <textarea
             value={text}
             onFocus={scrollToInput}
@@ -735,7 +739,7 @@ const DiaryScreen: React.FC = () => {
                   return (
                    <div
                       key={idx}
-                      className={`relative shrink-0 w-24 h-24 rounded-2xl overflow-hidden shadow-sm group transition-all duration-300 ${isMain ? 'ring-4 ring-green-400 scale-105 z-10' : ''}`}
+                      className={`relative shrink-0 w-24 h-24 rounded-2xl overflow-hidden shadow-sm group transition-all duration-300 ${isMain ? 'ring-4 ring-primary scale-105 z-10' : ''}`}
                    >
                       <img
                         src={getImageSrc(img)}
@@ -762,14 +766,14 @@ const DiaryScreen: React.FC = () => {
                       )}
 
                       {isMain && (
-                         <div className="absolute top-0 left-0 bg-green-500 text-white text-[10px] font-bold px-2 py-0.5 rounded-br-lg z-20">
+                         <div className="absolute top-0 left-0 bg-primary text-black text-[10px] font-bold px-2 py-0.5 rounded-br-lg z-20">
                             Main
                          </div>
                       )}
                    </div>
                 )})}
                 {/* Add Button for Small Images */}
-                 <div className="shrink-0 w-24 h-24 rounded-2xl bg-white border-2 border-dashed border-gray-200 flex items-center justify-center text-gray-400 relative">
+                 <div className="shrink-0 w-24 h-24 rounded-2xl bg-surface border-2 border-dashed border-gray-200 flex items-center justify-center text-gray-400 relative">
                     <input 
                       type="file" 
                       accept="image/*" 
