@@ -220,9 +220,7 @@ const ScheduleScreen: React.FC = () => {
                                     </span>
                                     {evt.alarm && (
                                         <span className="ml-2 flex items-center text-xs text-orange-400 bg-orange-50 px-1.5 py-0.5 rounded">
-                                            <span className="material-symbols-rounded text-[14px] mr-0.5">
-                                                {evt.alarm.type === 'vibrate' ? 'vibration' : (evt.alarm.type === 'both' ? 'notifications_active' : 'notifications')}
-                                            </span>
+                                            <span className="material-symbols-rounded text-[14px] mr-0.5">notifications_active</span>
                                         </span>
                                     )}
                                 </div>
@@ -453,29 +451,6 @@ const ScheduleScreen: React.FC = () => {
                         ))}
                      </div>
 
-                     {/* Type Selection */}
-                     <div className="flex items-center justify-between bg-white rounded-lg p-1 border border-gray-100">
-                        <button 
-                            onClick={() => setAlarmType('sound')}
-                            className={`flex-1 py-2 rounded-md flex items-center justify-center gap-1 text-xs font-bold transition-all ${alarmType === 'sound' ? 'bg-green-50 text-green-700' : 'text-gray-400'}`}
-                        >
-                            <span className="material-symbols-rounded text-sm">volume_up</span> Sound
-                        </button>
-                        <div className="w-px h-4 bg-gray-100 mx-1"></div>
-                        <button 
-                             onClick={() => setAlarmType('vibrate')}
-                             className={`flex-1 py-2 rounded-md flex items-center justify-center gap-1 text-xs font-bold transition-all ${alarmType === 'vibrate' ? 'bg-orange-50 text-orange-600' : 'text-gray-400'}`}
-                        >
-                            <span className="material-symbols-rounded text-sm">vibration</span> Vibration
-                        </button>
-                        <div className="w-px h-4 bg-gray-100 mx-1"></div>
-                         <button
-                             onClick={() => setAlarmType('both')}
-                             className={`flex-1 py-2 rounded-md flex items-center justify-center gap-1 text-xs font-bold transition-all ${alarmType === 'both' ? 'bg-purple-50 text-purple-600' : 'text-gray-400'}`}
-                        >
-                            <span className="material-symbols-rounded text-sm">notifications_active</span> Both
-                        </button>
-                     </div>
                  </div>
              )}
 
