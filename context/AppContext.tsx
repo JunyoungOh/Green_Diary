@@ -48,39 +48,14 @@ const requestNotificationPermission = async (): Promise<boolean> => {
 
 const createNotificationChannel = async () => {
     if (Capacitor.isNativePlatform()) {
-        // Create channels for different alarm types (Sound, Vibrate, Both)
-        // Note: Android Channels are immutable once created, so we use different IDs to apply new settings.
-
-        // 1. Sound Only
+        // Standard channel for all alarms
         await LocalNotifications.createChannel({
-            id: 'greenday_channel_sound_v4',
-            name: 'GreenDay Alarms (Sound)',
-            description: 'Alarms with sound only',
+            id: 'greenday_channel_default',
+            name: 'GreenDay Alarms',
+            description: 'Notifications for your scheduled events',
             importance: 5, // High
             visibility: 1,
-            sound: 'greenday_alarm',
-            vibration: false,
-        });
-
-        // 2. Vibrate Only
-        await LocalNotifications.createChannel({
-            id: 'greenday_channel_vibrate_v4',
-            name: 'GreenDay Alarms (Vibrate)',
-            description: 'Alarms with vibration only',
-            importance: 5,
-            visibility: 1,
-            sound: undefined,
-            vibration: true,
-        });
-
-        // 3. Both
-        await LocalNotifications.createChannel({
-            id: 'greenday_channel_both_v4',
-            name: 'GreenDay Alarms',
-            description: 'Alarms with sound and vibration',
-            importance: 5,
-            visibility: 1,
-            sound: 'greenday_alarm',
+            sound: 'greenday_alarm', // Explicitly set sound (if file exists in res/raw)
             vibration: true,
         });
     }
@@ -109,14 +84,6 @@ const scheduleNotification = async (event: ScheduleEvent) => {
   const notifId = Math.abs(hash);
 
   if (Capacitor.isNativePlatform()) {
-    // Select channel based on alarm type
-    let channelId = 'greenday_channel_sound_v4'; // Default
-    if (event.alarm.type === 'vibrate') {
-        channelId = 'greenday_channel_vibrate_v4';
-    } else if (event.alarm.type === 'both') {
-        channelId = 'greenday_channel_both_v4';
-    }
-
     await LocalNotifications.schedule({
       notifications: [
         {
@@ -124,7 +91,8 @@ const scheduleNotification = async (event: ScheduleEvent) => {
           body: bodyText,
           id: notifId,
           schedule: { at: notificationDate },
-          channelId: channelId,
+          channelId: 'greenday_channel_default',
+          sound: 'greenday_alarm', // Redundant if channel has it, but good for safety
           extra: { eventId: event.id }
         }
       ]
@@ -140,7 +108,7 @@ const scheduleNotification = async (event: ScheduleEvent) => {
           tag: event.id,
         });
 
-        if ((event.alarm?.type === 'vibrate' || event.alarm?.type === 'both') && 'vibrate' in navigator) {
+        if ('vibrate' in navigator) {
             navigator.vibrate([500, 200, 500]);
         }
       }

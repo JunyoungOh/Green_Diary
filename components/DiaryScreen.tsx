@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Filesystem, Directory, Encoding } from '@capacitor/filesystem';
+import { Share } from '@capacitor/share';
 import { Keyboard } from '@capacitor/keyboard';
 import { Capacitor } from '@capacitor/core';
 import { App as CapacitorApp } from '@capacitor/app';
@@ -7,6 +8,7 @@ import { Haptics, ImpactStyle } from '@capacitor/haptics';
 import { useApp } from '../context/AppContext';
 import { formatDateKey, getDayName, getMonthName } from '../utils/dateUtils';
 import { saveImageToFilesystem, getImageSrc, compressImage, deleteImageFromFilesystem } from '../utils/imageUtils';
+import { createBackupFile } from '../utils/backupUtils';
 import { BackupData } from '../types';
 import ImageViewerModal from './ImageViewerModal';
 
@@ -219,49 +221,37 @@ const DiaryScreen: React.FC = () => {
 
   const handleExport = async () => {
     try {
-      const backup = await exportData();
-      const jsonString = JSON.stringify(backup, null, 2);
-      
       const now = new Date();
       const date = now.toISOString().split('T')[0];
       const time = now.toTimeString().split(' ')[0].replace(/:/g, '');
       const filename = `greenday_backup_${date}_${time}.json`;
       
       if (Capacitor.isNativePlatform()) {
-        // For Capacitor native apps, save to Documents directory
+        // Use optimized streaming backup for native platforms to avoid OOM
         try {
-          // First, try to save to Documents directory which is more reliable on newer Android versions
-          const result = await Filesystem.writeFile({
-            path: filename,
-            data: jsonString,
-            directory: Directory.Documents,
-            encoding: Encoding.UTF8,
-            recursive: true,
-          });
+          // Create backup in Cache directory
+          const uri = await createBackupFile(state, filename);
           
-          setBackupPath(`Documents/${filename}`);
-          setShowBackupModal(true);
-        } catch (documentsError) {
-          // Fallback to Downloads directory (ExternalStorage) if Documents fails
-          console.log('Documents storage failed, trying ExternalStorage/Download:', documentsError);
-          try {
-            const result = await Filesystem.writeFile({
-              path: `Download/${filename}`,
-              data: jsonString,
-              directory: Directory.ExternalStorage,
-              encoding: Encoding.UTF8,
-              recursive: true,
-            });
+          // Share the file
+          await Share.share({
+            title: 'GreenDay Backup',
+            text: 'Here is your GreenDay diary backup file.',
+            url: uri,
+            dialogTitle: '백업 파일 공유'
+          });
 
-            setBackupPath(result.uri || 'Download/' + filename);
-            setShowBackupModal(true);
-          } catch (externalError) {
-            console.error('All backup attempts failed:', externalError);
-            throw externalError;
-          }
+          // We don't necessarily need to show the success modal if the share sheet opened,
+          // but giving feedback is good.
+          showBackupMessage('success', '백업 공유 준비 완료');
+        } catch (error) {
+          console.error('Backup share failed:', error);
+          showBackupMessage('error', '백업 파일 공유에 실패했습니다.');
         }
       } else {
         // For web browsers, use standard download
+        // Web images are already base64 in state, so exportData is safe
+        const backup = await exportData();
+        const jsonString = JSON.stringify(backup, null, 2);
         const blob = new Blob([jsonString], { type: 'application/json' });
         const url = URL.createObjectURL(blob);
         
