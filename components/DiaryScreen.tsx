@@ -707,7 +707,7 @@ const DiaryScreen: React.FC = () => {
         <div className="flex items-center justify-between mb-4">
           <h2 className="text-lg font-bold text-text-main">Daily Entry</h2>
         </div>
-        <div className="relative rounded-[2rem] bg-surface shadow-soft p-1 transition-shadow hover:shadow-md h-[250px] mb-4 overflow-hidden">
+        <div className="relative rounded-[2rem] bg-surface shadow-soft p-1 transition-shadow hover:shadow-md h-[250px] mb-4 overflow-hidden focus-within:ring-2 focus-within:ring-primary">
           <textarea
             value={text}
             onFocus={scrollToInput}
