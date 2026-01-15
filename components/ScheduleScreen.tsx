@@ -59,10 +59,6 @@ const ScheduleScreen: React.FC = () => {
   const [newEventTime, setNewEventTime] = useState<string>(''); // Empty string means no time selected
   const [selectedColor, setSelectedColor] = useState('bg-green-400');
   
-  // Alarm State
-  const [alarmDuration, setAlarmDuration] = useState<number>(1); // Default 1 min
-  const [alarmType, setAlarmType] = useState<'sound' | 'vibrate' | 'both'>('sound');
-
   const colors = [
     'bg-red-400', 
     'bg-orange-400', 
@@ -109,8 +105,6 @@ const ScheduleScreen: React.FC = () => {
     setNewEventEndDate(formatDateKey(new Date()));
     setNewEventTime('');
     setSelectedColor('bg-green-400');
-    setAlarmDuration(1);
-    setAlarmType('sound');
     setEditId(null);
   };
 
@@ -129,22 +123,16 @@ const ScheduleScreen: React.FC = () => {
     setNewEventEndDate(evt.endDate || evt.date);
     setNewEventTime(evt.time || '');
     setSelectedColor(evt.color);
-    if (evt.alarm) {
-        setAlarmDuration(evt.alarm.duration);
-        setAlarmType(evt.alarm.type);
-    } else {
-        setAlarmDuration(1);
-        setAlarmType('sound');
-    }
     setShowModal(true);
   };
 
   const handleSaveEvent = async () => {
     if (!newEventTitle) return;
 
+    // Default alarm settings (Notification only)
     const alarmData = newEventTime ? {
-        duration: alarmDuration,
-        type: alarmType
+        duration: 1,
+        type: 'both' as const
     } : undefined;
 
     const eventData: ScheduleEvent = {
@@ -403,7 +391,7 @@ const ScheduleScreen: React.FC = () => {
                  </div>
 
                  <div className="relative">
-                    <label className="block text-xs font-bold text-gray-400 mb-1">Time (End Date)</label>
+                    <label className="block text-xs font-bold text-gray-400 mb-1">Reminder</label>
                     <div className="relative">
                         <input
                         type="time"
@@ -423,34 +411,6 @@ const ScheduleScreen: React.FC = () => {
                 </div>
              </div>
 
-             {/* Alarm Settings (Conditional) */}
-             {newEventTime && (
-                 <div className="mb-6 p-4 bg-surface border border-green-100/50 rounded-xl animate-fade-in">
-                     <h4 className="text-sm font-bold text-text-muted mb-3 flex items-center gap-1">
-                        <span className="material-symbols-rounded text-base">notifications_active</span>
-                        Alarm Duration
-                     </h4>
-                     
-                     {/* Duration Selection */}
-                     <div className="grid grid-cols-4 gap-2 mb-4">
-                        {[
-                            { label: '1 min', val: 1 },
-                            { label: '3 min', val: 3 },
-                            { label: '5 min', val: 5 },
-                            { label: '10 min', val: 10 },
-                        ].map((opt) => (
-                            <button
-                                key={opt.val}
-                                onClick={() => setAlarmDuration(opt.val)}
-                                className={`py-2 px-1 rounded-lg text-xs font-bold transition-all ${alarmDuration === opt.val ? 'bg-primary text-black shadow-sm' : 'bg-white border border-gray-100 text-gray-500'}`}
-                            >
-                                {opt.label}
-                            </button>
-                        ))}
-                     </div>
-
-                 </div>
-             )}
 
              {/* Color Coding (Mandatory) */}
              <div className="mb-8">
