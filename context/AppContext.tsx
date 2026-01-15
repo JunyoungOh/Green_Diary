@@ -213,20 +213,20 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       },
       mono: {
         '--color-primary': '#ffffff',
-        '--color-primary-dark': '#cccccc',
+        '--color-primary-dark': '#999999',
         '--color-surface': '#000000',
         '--color-surface-dark': '#111111',
         '--color-text-main': '#ffffff',
-        '--color-text-muted': '#888888',
+        '--color-text-muted': '#a3a3a3',
         '--shadow-glow': '0 0 15px rgba(255, 255, 255, 0.3)',
       },
       pink: {
         '--color-primary': '#fbbf24', // Amber/Yellow
         '--color-primary-dark': '#f59e0b',
         '--color-surface': '#fff1f2', // Light Pink
-        '--color-surface-dark': '#881337', // Dark Pink
+        '--color-surface-dark': '#fbcfe8', // Lighter Pink for contrast or Dark Pink
         '--color-text-main': '#881337',
-        '--color-text-muted': '#db2777',
+        '--color-text-muted': '#be185d',
         '--shadow-glow': '0 0 15px rgba(251, 191, 36, 0.3)',
       }
     };

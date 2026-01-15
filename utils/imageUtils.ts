@@ -103,3 +103,41 @@ export const compressImage = async (base64: string, quality = 0.7, maxWidth = 12
     };
   });
 };
+
+/**
+ * Deletes an image from the filesystem if it exists.
+ * @param pathOrBase64 The path (URI) or base64 string of the image.
+ */
+export const deleteImageFromFilesystem = async (pathOrBase64: string): Promise<void> => {
+  if (!Capacitor.isNativePlatform()) return;
+
+  // If it's a base64 string or http URL, do nothing (not a local file we manage)
+  if (pathOrBase64.startsWith('data:') || pathOrBase64.startsWith('http')) {
+    return;
+  }
+
+  try {
+    // Extract filename from path if necessary, but Filesystem usually expects path relative to directory or full URI
+    // Our saveImageToFilesystem returns the full URI.
+    // However, Filesystem.deleteFile expects a path relative to the Directory option OR a full file:// URI if no directory is specified?
+    // According to Capacitor docs: "path: The path to the file or directory. If directory is not specified, path is assumed to be an absolute path."
+    // But Android generally requires Directory option or careful path handling.
+
+    // In saveImageToFilesystem we used Directory.Data.
+    // The returned URI is typically file:///.../files/...
+
+    // Let's try to extract the filename which we generated.
+    const pathParts = pathOrBase64.split('/');
+    const fileName = pathParts[pathParts.length - 1];
+
+    if (!fileName) return;
+
+    await Filesystem.deleteFile({
+      path: fileName,
+      directory: Directory.Data
+    });
+    console.log('Deleted image:', fileName);
+  } catch (e) {
+    console.error('Error deleting image from filesystem:', e);
+  }
+};
