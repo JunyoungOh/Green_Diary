@@ -141,3 +141,34 @@ export const deleteImageFromFilesystem = async (pathOrBase64: string): Promise<v
     console.error('Error deleting image from filesystem:', e);
   }
 };
+
+/**
+ * Reads an image from the filesystem and returns it as a base64 string.
+ * @param path The file URI of the image.
+ */
+export const readImageFromFilesystem = async (path: string): Promise<string | null> => {
+  if (!Capacitor.isNativePlatform()) {
+    return null; // Should not happen on web if logic is correct
+  }
+
+  try {
+    // Extract filename from path
+    const pathParts = path.split('/');
+    const fileName = pathParts[pathParts.length - 1];
+
+    if (!fileName) return null;
+
+    const readFile = await Filesystem.readFile({
+      path: fileName,
+      directory: Directory.Data
+    });
+
+    // Filesystem.readFile returns data as string (base64) by default for text/binary
+    // We need to prepend the data URI prefix if it's missing, but Filesystem usually returns just the base64 content.
+    // Let's assume jpeg for now as we save as jpeg.
+    return `data:image/jpeg;base64,${readFile.data}`;
+  } catch (e) {
+    console.error('Error reading image from filesystem:', e);
+    return null;
+  }
+};

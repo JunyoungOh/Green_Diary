@@ -82,6 +82,6 @@ export type AppContextType = {
   setActiveTab: (tab: Tab) => void;
   selectedEventId: string | null;
   setSelectedEventId: (id: string | null) => void;
-  exportData: () => BackupData;
-  importData: (backup: BackupData) => { success: boolean; message: string };
+  exportData: () => Promise<BackupData>;
+  importData: (backup: BackupData) => Promise<{ success: boolean; message: string }>;
 };

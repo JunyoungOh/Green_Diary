@@ -4,6 +4,7 @@ import { LocalNotifications } from '@capacitor/local-notifications';
 import { Capacitor } from '@capacitor/core';
 import { App as CapacitorApp } from '@capacitor/app';
 import { Keyboard } from '@capacitor/keyboard';
+import { readImageFromFilesystem, saveImageToFilesystem } from '../utils/imageUtils';
 
 const BACKUP_VERSION = '1.0.0';
 
@@ -396,15 +397,44 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     lastActiveTime.current = Date.now();
   };
 
-  const exportData = (): BackupData => {
+  const exportData = async (): Promise<BackupData> => {
+    // Deep clone state to avoid mutating original state during processing
+    const stateClone = JSON.parse(JSON.stringify(state)) as AppState;
+
+    if (Capacitor.isNativePlatform()) {
+      // Iterate through diary entries and convert image paths to base64
+      for (const entry of stateClone.diaryEntries) {
+        if (entry.images && entry.images.length > 0) {
+          const newImages: string[] = [];
+          for (const img of entry.images) {
+            // Check if it's a file URI (starts with file:// or doesn't start with data:)
+            if (!img.startsWith('data:') && !img.startsWith('http')) {
+              const base64 = await readImageFromFilesystem(img);
+              if (base64) {
+                newImages.push(base64);
+              } else {
+                // If failed to read, keep original path? Or skip?
+                // Keeping original path might be useless on other devices,
+                // but safer than losing the reference entirely if it's just a read error.
+                newImages.push(img);
+              }
+            } else {
+              newImages.push(img);
+            }
+          }
+          entry.images = newImages;
+        }
+      }
+    }
+
     return {
       version: BACKUP_VERSION,
       exportedAt: new Date().toISOString(),
-      data: state
+      data: stateClone
     };
   };
 
-  const importData = (backup: BackupData): { success: boolean; message: string } => {
+  const importData = async (backup: BackupData): Promise<{ success: boolean; message: string }> => {
     try {
       if (!backup || !backup.data) {
         return { success: false, message: '잘못된 백업 파일 형식입니다.' };
@@ -418,6 +448,26 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
           !Array.isArray(data.notes)) {
         return { success: false, message: '백업 데이터 구조가 올바르지 않습니다.' };
       }
+
+      // Process images if on native platform
+      if (Capacitor.isNativePlatform() && data.diaryEntries) {
+        for (const entry of data.diaryEntries) {
+          if (entry.images && entry.images.length > 0) {
+            const newImages: string[] = [];
+            for (const img of entry.images) {
+              if (img.startsWith('data:')) {
+                // Save base64 to filesystem
+                const savedUri = await saveImageToFilesystem(img);
+                newImages.push(savedUri);
+              } else {
+                newImages.push(img);
+              }
+            }
+            entry.images = newImages;
+          }
+        }
+      }
+
       setState({
         diaryEntries: data.diaryEntries || [],
         scheduleEvents: data.scheduleEvents || [],
