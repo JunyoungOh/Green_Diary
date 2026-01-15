@@ -234,6 +234,7 @@ const DiaryScreen: React.FC = () => {
             data: jsonString,
             directory: Directory.ExternalStorage,
             encoding: Encoding.UTF8,
+            recursive: true,
           });
           
           setBackupPath(result.uri || 'Download/' + filename);
@@ -246,6 +247,7 @@ const DiaryScreen: React.FC = () => {
             data: jsonString,
             directory: Directory.Documents,
             encoding: Encoding.UTF8,
+            recursive: true,
           });
           
           setBackupPath(`Documents/${filename}`);
