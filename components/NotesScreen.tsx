@@ -101,9 +101,9 @@ const NotesScreen: React.FC = () => {
   };
 
   return (
-    <div className="flex flex-col h-full bg-[#f6f8f6] overflow-hidden relative">
+    <div className="flex flex-col h-full bg-surface overflow-hidden relative">
       {/* Header */}
-      <header className="sticky top-0 z-20 bg-[#f6f8f6]/95 backdrop-blur-md px-5 pt-8 pb-4">
+      <header className="sticky top-0 z-20 bg-surface/95 backdrop-blur-md px-5 pt-8 pb-4">
         <div className="flex items-center justify-between mb-4">
             <h1 className="text-3xl font-bold tracking-tight text-text-main">Notes</h1>
         </div>

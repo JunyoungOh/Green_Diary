@@ -440,9 +440,9 @@ const FortuneScreen: React.FC = () => {
   const hasProfile = !!state.userProfile.name && !!state.userProfile.birthDate;
 
   return (
-    <div className="flex flex-col h-full bg-[#f6f8f6] pb-nav-safe overflow-y-auto no-scrollbar relative">
+    <div className="flex flex-col h-full bg-surface pb-nav-safe overflow-y-auto no-scrollbar relative">
        {/* Header */}
-       <header className="sticky top-0 z-30 flex items-center justify-between bg-[#f6f8f6]/95 px-4 pb-2 pt-6 backdrop-blur-md">
+       <header className="sticky top-0 z-30 flex items-center justify-between bg-surface/95 px-4 pb-2 pt-6 backdrop-blur-md">
             <button className="flex size-10 shrink-0 items-center justify-center rounded-full text-text-main transition-colors hover:bg-black/5 opacity-0 pointer-events-none">
                 <span className="material-symbols-rounded text-2xl">arrow_back</span>
             </button>

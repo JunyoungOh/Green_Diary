@@ -169,9 +169,9 @@ const ScheduleScreen: React.FC = () => {
   };
 
   return (
-    <div className="flex flex-col h-full bg-[#f6f8f6] pb-24 relative overflow-hidden">
+    <div className="flex flex-col h-full bg-surface pb-24 relative overflow-hidden">
        {/* Top Header */}
-      <header className="flex items-center justify-between px-6 py-4 pt-8 sticky top-0 z-20 bg-[#f6f8f6]/95 backdrop-blur-md">
+      <header className="flex items-center justify-between px-6 py-4 pt-8 sticky top-0 z-20 bg-surface/95 backdrop-blur-md">
         <h2 className="text-2xl font-bold tracking-tight text-text-main">My Schedule</h2>
       </header>
 
@@ -328,7 +328,7 @@ const ScheduleScreen: React.FC = () => {
                              <div 
                                 key={evt.id} 
                                 onClick={() => handleOpenEdit(evt)}
-                                className="flex items-center p-4 bg-[#f6f8f6] rounded-2xl cursor-pointer active:scale-[0.99] transition-transform"
+                                className="flex items-center p-4 bg-surface rounded-2xl cursor-pointer active:scale-[0.99] transition-transform"
                              >
                                  <div className={`w-1 h-10 rounded-full ${evt.color} mr-4`}></div>
                                  <div className="flex-1">
@@ -425,7 +425,7 @@ const ScheduleScreen: React.FC = () => {
 
              {/* Alarm Settings (Conditional) */}
              {newEventTime && (
-                 <div className="mb-6 p-4 bg-[#f8fcf8] border border-green-100/50 rounded-xl animate-fade-in">
+                 <div className="mb-6 p-4 bg-surface border border-green-100/50 rounded-xl animate-fade-in">
                      <h4 className="text-sm font-bold text-text-muted mb-3 flex items-center gap-1">
                         <span className="material-symbols-rounded text-base">notifications_active</span>
                         Alarm Duration
