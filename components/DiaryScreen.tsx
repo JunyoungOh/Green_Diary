@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Filesystem, Directory, Encoding } from '@capacitor/filesystem';
+import { Share } from '@capacitor/share';
 import { Keyboard } from '@capacitor/keyboard';
 import { Capacitor } from '@capacitor/core';
 import { App as CapacitorApp } from '@capacitor/app';
@@ -228,23 +229,23 @@ const DiaryScreen: React.FC = () => {
       if (Capacitor.isNativePlatform()) {
         // Use optimized streaming backup for native platforms to avoid OOM
         try {
-          // First, try to save to Documents directory which is more reliable on newer Android versions
-          await createBackupFile(state, Directory.Documents, filename);
+          // Create backup in Cache directory
+          const uri = await createBackupFile(state, filename);
           
-          setBackupPath(`Documents/${filename}`);
-          setShowBackupModal(true);
-        } catch (documentsError) {
-          // Fallback to Downloads directory (ExternalStorage) if Documents fails
-          console.log('Documents storage failed, trying ExternalStorage/Download:', documentsError);
-          try {
-            const uri = await createBackupFile(state, Directory.ExternalStorage, `Download/${filename}`);
+          // Share the file
+          await Share.share({
+            title: 'GreenDay Backup',
+            text: 'Here is your GreenDay diary backup file.',
+            url: uri,
+            dialogTitle: '백업 파일 공유'
+          });
 
-            setBackupPath(uri || 'Download/' + filename);
-            setShowBackupModal(true);
-          } catch (externalError) {
-            console.error('All backup attempts failed:', externalError);
-            throw externalError;
-          }
+          // We don't necessarily need to show the success modal if the share sheet opened,
+          // but giving feedback is good.
+          showBackupMessage('success', '백업 공유 준비 완료');
+        } catch (error) {
+          console.error('Backup share failed:', error);
+          showBackupMessage('error', '백업 파일 공유에 실패했습니다.');
         }
       } else {
         // For web browsers, use standard download

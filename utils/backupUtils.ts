@@ -5,8 +5,7 @@ import { readImageFromFilesystem } from './imageUtils';
 
 export const createBackupFile = async (
   state: AppState,
-  directory: Directory,
-  path: string
+  filename: string
 ): Promise<string> => {
   if (!Capacitor.isNativePlatform()) {
     throw new Error('createBackupFile is only for native platforms');
@@ -36,10 +35,11 @@ export const createBackupFile = async (
   const startContent = headerString.slice(0, -2) + ',"diaryEntries":[';
 
   // 2. Write Initial Content (Overwrite existing file)
+  // We use Cache directory as a temporary staging area before sharing
   await Filesystem.writeFile({
-    path: path,
+    path: filename,
     data: startContent,
-    directory: directory,
+    directory: Directory.Cache,
     encoding: Encoding.UTF8,
     recursive: true
   });
@@ -81,9 +81,9 @@ export const createBackupFile = async (
 
     // Append to file
     await Filesystem.appendFile({
-      path: path,
+      path: filename,
       data: entryString,
-      directory: directory,
+      directory: Directory.Cache,
       encoding: Encoding.UTF8
     });
   }
@@ -91,16 +91,16 @@ export const createBackupFile = async (
   // 4. Close the JSON Structure
   // We opened `,"diaryEntries":[` so we need to close with `]}}` (closing array, then closing data obj, then closing root obj)
   await Filesystem.appendFile({
-    path: path,
+    path: filename,
     data: ']}}',
-    directory: directory,
+    directory: Directory.Cache,
     encoding: Encoding.UTF8
   });
 
   // 5. Get and Return the File URI
   const result = await Filesystem.getUri({
-    path: path,
-    directory: directory
+    path: filename,
+    directory: Directory.Cache
   });
 
   return result.uri;
