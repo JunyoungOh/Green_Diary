@@ -18,10 +18,7 @@ const getNotificationDate = (event: ScheduleEvent): Date | null => {
   const [hours, minutes] = event.time.split(':').map(Number);
   const eventDate = new Date(targetDateStr);
   eventDate.setHours(hours, minutes, 0, 0);
-  // Subtract offset minutes
-  if (event.alarm) {
-    return new Date(eventDate.getTime() - event.alarm.offset * 60 * 1000);
-  }
+  // Alarm starts at event time (offset 0 equivalent)
   return eventDate;
 };
 
@@ -70,9 +67,7 @@ const scheduleNotification = async (event: ScheduleEvent) => {
   // Only schedule if future
   if (notificationDate.getTime() <= Date.now()) return;
 
-  const bodyText = event.alarm.offset === 0
-      ? `${event.title} - 지금 시작합니다.`
-      : `${event.title} - ${event.alarm.offset}분 후에 시작합니다.`;
+  const bodyText = `${event.title} - 지금 시작합니다.`;
 
   // Use a hash of ID for notification ID (needs to be integer for Android)
   let hash = 0;
@@ -84,6 +79,9 @@ const scheduleNotification = async (event: ScheduleEvent) => {
   const notifId = Math.abs(hash);
 
   if (Capacitor.isNativePlatform()) {
+    // Basic implementation: Schedule one notification at event time.
+    // If complex duration logic is needed (e.g. repeating), it would go here.
+    // For now, we respect the user request to "Start at specified time".
     await LocalNotifications.schedule({
       notifications: [
         {
@@ -93,7 +91,7 @@ const scheduleNotification = async (event: ScheduleEvent) => {
           schedule: { at: notificationDate },
           channelId: 'greenday_channel_default',
           sound: 'greenday_alarm', // Redundant if channel has it, but good for safety
-          extra: { eventId: event.id }
+          extra: { eventId: event.id, duration: event.alarm.duration }
         }
       ]
     });

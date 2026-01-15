@@ -60,7 +60,7 @@ const ScheduleScreen: React.FC = () => {
   const [selectedColor, setSelectedColor] = useState('bg-green-400');
   
   // Alarm State
-  const [alarmOffset, setAlarmOffset] = useState<number>(10); // Default 10 mins
+  const [alarmDuration, setAlarmDuration] = useState<number>(1); // Default 1 min
   const [alarmType, setAlarmType] = useState<'sound' | 'vibrate' | 'both'>('sound');
 
   const colors = [
@@ -109,7 +109,7 @@ const ScheduleScreen: React.FC = () => {
     setNewEventEndDate(formatDateKey(new Date()));
     setNewEventTime('');
     setSelectedColor('bg-green-400');
-    setAlarmOffset(10);
+    setAlarmDuration(1);
     setAlarmType('sound');
     setEditId(null);
   };
@@ -130,10 +130,10 @@ const ScheduleScreen: React.FC = () => {
     setNewEventTime(evt.time || '');
     setSelectedColor(evt.color);
     if (evt.alarm) {
-        setAlarmOffset(evt.alarm.offset);
+        setAlarmDuration(evt.alarm.duration);
         setAlarmType(evt.alarm.type);
     } else {
-        setAlarmOffset(10);
+        setAlarmDuration(1);
         setAlarmType('sound');
     }
     setShowModal(true);
@@ -143,7 +143,7 @@ const ScheduleScreen: React.FC = () => {
     if (!newEventTitle) return;
 
     const alarmData = newEventTime ? {
-        offset: alarmOffset,
+        duration: alarmDuration,
         type: alarmType
     } : undefined;
 
@@ -428,23 +428,21 @@ const ScheduleScreen: React.FC = () => {
                  <div className="mb-6 p-4 bg-[#f8fcf8] border border-green-100/50 rounded-xl animate-fade-in">
                      <h4 className="text-sm font-bold text-text-muted mb-3 flex items-center gap-1">
                         <span className="material-symbols-rounded text-base">notifications_active</span>
-                        Alarm Settings
+                        Alarm Duration
                      </h4>
                      
-                     {/* Offset Selection */}
-                     <div className="grid grid-cols-3 gap-2 mb-4">
+                     {/* Duration Selection */}
+                     <div className="grid grid-cols-4 gap-2 mb-4">
                         {[
-                            { label: 'On time', val: 0 },
+                            { label: '1 min', val: 1 },
+                            { label: '3 min', val: 3 },
+                            { label: '5 min', val: 5 },
                             { label: '10 min', val: 10 },
-                            { label: '30 min', val: 30 },
-                            { label: '1 hour', val: 60 },
-                            { label: '2 hours', val: 120 },
-                            { label: '3 hours', val: 180 },
                         ].map((opt) => (
                             <button
                                 key={opt.val}
-                                onClick={() => setAlarmOffset(opt.val)}
-                                className={`py-2 px-1 rounded-lg text-xs font-bold transition-all ${alarmOffset === opt.val ? 'bg-primary text-black shadow-sm' : 'bg-white border border-gray-100 text-gray-500'}`}
+                                onClick={() => setAlarmDuration(opt.val)}
+                                className={`py-2 px-1 rounded-lg text-xs font-bold transition-all ${alarmDuration === opt.val ? 'bg-primary text-black shadow-sm' : 'bg-white border border-gray-100 text-gray-500'}`}
                             >
                                 {opt.label}
                             </button>

@@ -22,7 +22,7 @@ export interface ScheduleEvent {
   color: string;
   completed: boolean;
   alarm?: {
-    offset: number; // minutes before event
+    duration: number; // minutes duration
     type: 'sound' | 'vibrate';
   };
 }
