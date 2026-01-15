@@ -712,7 +712,7 @@ const DiaryScreen: React.FC = () => {
             value={text}
             onFocus={scrollToInput}
             onChange={(e) => setText(e.target.value)}
-            className="w-full h-full bg-transparent border-none p-6 text-base leading-relaxed text-text-main placeholder:text-gray-400 focus:ring-0 resize-none rounded-[2rem] overflow-y-auto"
+            className="w-full h-full bg-transparent border-none p-6 text-base leading-relaxed text-text-main placeholder:text-gray-400 focus:ring-0 outline-none resize-none rounded-[2rem] overflow-y-auto"
             placeholder="Write about your day... What made you feel Happy today?"
           ></textarea>
         </div>

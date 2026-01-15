@@ -555,7 +555,7 @@ const FortuneScreen: React.FC = () => {
 
         {/* Settings Modal */}
         {isSettingsOpen && (
-        <div className="absolute inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-end sm:items-center justify-center">
+        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-end sm:items-center justify-center">
           <div className="bg-white w-full max-w-md rounded-t-[2rem] sm:rounded-[2rem] p-6 pb-safe animate-slide-up shadow-2xl flex flex-col relative">
              <div className="flex items-center justify-between mb-6">
                  <h3 className="text-xl font-bold text-text-main">{t.fortuneSettings}</h3>
@@ -632,7 +632,7 @@ const FortuneScreen: React.FC = () => {
 
       {/* Detail Modal */}
       {selectedDetail && (
-        <div className="absolute inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-6 animate-fade-in" onClick={() => setSelectedDetail(null)}>
+        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-6 animate-fade-in" onClick={() => setSelectedDetail(null)}>
            <div className="bg-white w-full max-w-sm rounded-[2rem] p-6 shadow-2xl relative" onClick={e => e.stopPropagation()}>
                 <button
                     onClick={() => setSelectedDetail(null)}
