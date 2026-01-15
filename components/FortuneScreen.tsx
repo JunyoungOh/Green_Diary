@@ -369,12 +369,36 @@ const FortuneScreen: React.FC = () => {
     const selectedColor = colorKeys[Math.floor(rng() * colorKeys.length)];
     const selectedNumber = numberKeys[Math.floor(rng() * numberKeys.length)];
 
-    // Generate scores
-    const wealthScore = (rng() * 4 + 1).toFixed(1); // 1.0 to 5.0
-    const loveScore = (rng() * 4 + 1).toFixed(1);
-    const healthScore = (rng() * 4 + 1).toFixed(1);
-    const careerScore = (rng() * 4 + 1).toFixed(1);
-    const overallScore = Math.floor(rng() * 3) + 3; // 3 to 5 stars
+    // Generate scores based on a base luck factor to ensure consistency
+    // baseLuck is between 0.2 and 0.9 to avoid extreme 0 or 1
+    const baseLuck = 0.2 + (rng() * 0.7);
+
+    // Generate sub-scores centered around baseLuck with variance
+    // Variance +/- 0.2
+    const generateScore = () => {
+      const variance = (rng() * 0.4) - 0.2;
+      const score = Math.max(1, Math.min(5, (baseLuck + variance) * 5));
+      return score.toFixed(1);
+    };
+
+    const wealthScore = generateScore();
+    const loveScore = generateScore();
+    const healthScore = generateScore();
+    const careerScore = generateScore();
+
+    // Calculate average score
+    const avgScore = (parseFloat(wealthScore) + parseFloat(loveScore) + parseFloat(healthScore) + parseFloat(careerScore)) / 4;
+
+    // overallScore based on average (rounded)
+    let overallScore = Math.round(avgScore);
+    if (overallScore < 3 && rng() > 0.8) overallScore = 3; // soft floor for better UX sometimes
+    if (overallScore > 5) overallScore = 5;
+    if (overallScore < 1) overallScore = 1;
+
+    // Determine overall tier for text
+    let tier: 'high' | 'mid' | 'low' = 'mid';
+    if (avgScore >= 4.0) tier = 'high';
+    else if (avgScore < 3.0) tier = 'low';
 
     // Helper to get text based on score
     const getText = (category: keyof typeof fortuneTexts.en, score: number) => {
@@ -385,17 +409,15 @@ const FortuneScreen: React.FC = () => {
       return texts.low[Math.floor(rng() * texts.low.length)];
     };
 
-    // Overall text comes from 'general' category based on average of scores or just overall random
-    // Let's use overallScore as proxy, mapped to High/Mid/Low
-    // overallScore is 3,4,5. 5=High, 4=Mid, 3=Low? Or random within general?
-    // Let's map overallScore: 5->High, 4->Mid, 3->Low for variety, or use random logic.
-    // Actually, let's use the random logic for variety as before but using new texts
-    const avgScore = (parseFloat(wealthScore) + parseFloat(loveScore) + parseFloat(healthScore) + parseFloat(careerScore)) / 4;
-    const overallText = getText('general', avgScore);
+    const getOverallText = () => {
+      const lang = (language === 'ko' ? 'ko' : 'en') as keyof typeof fortuneTexts;
+      const texts = fortuneTexts[lang].general;
+      return texts[tier][Math.floor(rng() * texts[tier].length)];
+    }
 
     return {
       overall: overallScore,
-      text: overallText,
+      text: getOverallText(),
       item: currentT.items[selectedItem],
       color: currentT.colors[selectedColor],
       number: currentT.numbers[selectedNumber],
@@ -503,17 +525,17 @@ const FortuneScreen: React.FC = () => {
                     <h3 className="ml-1 text-lg font-bold text-text-main">{t.luckyCharms}</h3>
                     <div className="grid grid-cols-3 gap-3">
                         {[
-                            { icon: 'diamond', label: t.item, val: fortuneData.item, color: 'text-blue-500', bg: 'bg-blue-50' },
-                            { icon: 'palette', label: t.color, val: fortuneData.color, color: 'text-green-600', bg: 'bg-green-50' },
-                            { icon: 'looks_6', label: t.number, val: fortuneData.number, color: 'text-amber-500', bg: 'bg-amber-50' }
+                            { icon: 'diamond', label: t.item, val: fortuneData.item },
+                            { icon: 'palette', label: t.color, val: fortuneData.color },
+                            { icon: 'looks_6', label: t.number, val: fortuneData.number }
                         ].map((item, i) => (
-                            <div key={i} className="flex flex-col items-center justify-center gap-2 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-black/5">
-                                <div className={`flex size-10 items-center justify-center rounded-full ${item.bg} ${item.color}`}>
-                                    <span className="material-symbols-rounded">{item.icon}</span>
+                            <div key={i} className="flex flex-col items-center justify-center gap-3 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-black/5">
+                                <div className="flex size-14 items-center justify-center rounded-full bg-white shadow-md border border-gray-100">
+                                    <span className="material-symbols-rounded text-[28px] text-text-main">{item.icon}</span>
                                 </div>
                                 <div className="text-center">
-                                    <p className="text-[10px] uppercase tracking-wider text-gray-400 font-bold">{item.label}</p>
-                                    <p className="font-bold text-text-main">{item.val}</p>
+                                    <p className="text-[10px] uppercase tracking-wider text-gray-400 font-bold mb-0.5">{item.label}</p>
+                                    <p className="font-bold text-text-main text-sm">{item.val}</p>
                                 </div>
                             </div>
                         ))}
@@ -525,19 +547,19 @@ const FortuneScreen: React.FC = () => {
                     <h3 className="ml-1 text-lg font-bold text-text-main">{t.details}</h3>
                     <div className="grid grid-cols-2 gap-3">
                         {[
-                            { label: t.wealth, icon: 'monetization_on', score: fortuneData.wealth, text: fortuneData.wealthText, color: 'text-gray-600', bg: 'bg-gray-100' },
-                            { label: t.love, icon: 'favorite', score: fortuneData.love, text: fortuneData.loveText, color: 'text-pink-500', bg: 'bg-pink-50' },
-                            { label: t.health, icon: 'health_and_safety', score: fortuneData.health, text: fortuneData.healthText, color: 'text-teal-600', bg: 'bg-teal-50' },
-                            { label: t.career, icon: 'work', score: fortuneData.career, text: fortuneData.careerText, color: 'text-purple-600', bg: 'bg-purple-50' },
+                            { label: t.wealth, icon: 'monetization_on', score: fortuneData.wealth, text: fortuneData.wealthText },
+                            { label: t.love, icon: 'favorite', score: fortuneData.love, text: fortuneData.loveText },
+                            { label: t.health, icon: 'health_and_safety', score: fortuneData.health, text: fortuneData.healthText },
+                            { label: t.career, icon: 'work', score: fortuneData.career, text: fortuneData.careerText },
                         ].map((item, i) => (
                             <button
                                 key={i}
-                                onClick={() => setSelectedDetail(item)}
+                                onClick={() => setSelectedDetail({...item, color: 'text-text-main', bg: 'bg-white'})}
                                 className="flex flex-col justify-between rounded-2xl bg-white p-4 shadow-sm ring-1 ring-black/5 hover:bg-gray-50 active:scale-[0.98] transition-all text-left"
                             >
                                 <div className="w-full mb-3 flex items-start justify-between">
-                                    <div className={`flex size-8 items-center justify-center rounded-full ${item.bg}`}>
-                                        <span className={`material-symbols-rounded text-lg ${item.color}`}>{item.icon}</span>
+                                    <div className="flex size-12 items-center justify-center rounded-full bg-white shadow-sm border border-gray-100">
+                                        <span className="material-symbols-rounded text-[24px] text-text-main">{item.icon}</span>
                                     </div>
                                     <div className="flex items-center gap-0.5 text-primary">
                                         <span className="text-xs font-bold text-text-main mr-1">{item.score}</span>
@@ -642,8 +664,8 @@ const FortuneScreen: React.FC = () => {
                 </button>
 
                 <div className="flex flex-col items-center text-center">
-                     <div className={`flex size-16 items-center justify-center rounded-full ${selectedDetail.bg} mb-4`}>
-                        <span className={`material-symbols-rounded text-3xl ${selectedDetail.color}`}>{selectedDetail.icon}</span>
+                     <div className="flex size-20 items-center justify-center rounded-full bg-white shadow-lg border border-gray-100 mb-6">
+                        <span className="material-symbols-rounded text-4xl text-text-main">{selectedDetail.icon}</span>
                      </div>
                      <h3 className="text-xl font-bold text-text-main mb-2">{selectedDetail.label}</h3>
 
