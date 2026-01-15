@@ -55,7 +55,7 @@ const createNotificationChannel = async () => {
             description: 'Notifications for your scheduled events',
             importance: 5, // High
             visibility: 1,
-            sound: 'greenday_alarm.wav', // Explicitly set sound (if file exists in res/raw)
+            sound: 'greenday_alarm', // Explicitly set sound (if file exists in res/raw)
             vibration: true,
         });
     }
@@ -92,7 +92,7 @@ const scheduleNotification = async (event: ScheduleEvent) => {
           id: notifId,
           schedule: { at: notificationDate },
           channelId: 'greenday_channel_default',
-          sound: 'greenday_alarm.wav', // Redundant if channel has it, but good for safety
+          sound: 'greenday_alarm', // Redundant if channel has it, but good for safety
           extra: { eventId: event.id }
         }
       ]
