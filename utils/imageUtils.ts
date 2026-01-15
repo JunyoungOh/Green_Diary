@@ -172,3 +172,33 @@ export const readImageFromFilesystem = async (path: string): Promise<string | nu
     return null;
   }
 };
+
+/**
+ * Creates a thumbnail from a base64 string or existing file path.
+ * Saves it to the filesystem (on native) and returns the new URI.
+ * @param pathOrBase64 Base64 string or file URI
+ */
+export const createThumbnail = async (pathOrBase64: string): Promise<string> => {
+  try {
+    let base64 = pathOrBase64;
+
+    // If it's a file URI (native), read it first
+    if (Capacitor.isNativePlatform() && !pathOrBase64.startsWith('data:')) {
+      const read = await readImageFromFilesystem(pathOrBase64);
+      if (!read) {
+        console.warn('Failed to read image for thumbnail generation');
+        return pathOrBase64; // Fallback
+      }
+      base64 = read;
+    }
+
+    // Compress to a small size (e.g., 150px width, low quality)
+    const thumbBase64 = await compressImage(base64, 0.5, 150);
+
+    // Save to filesystem (native) or return base64 (web)
+    return await saveImageToFilesystem(thumbBase64);
+  } catch (e) {
+    console.error('Error creating thumbnail:', e);
+    return pathOrBase64; // Fallback to original
+  }
+};

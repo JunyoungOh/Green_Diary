@@ -5,7 +5,7 @@ import { Haptics, ImpactStyle } from '@capacitor/haptics';
 import { useApp } from '../context/AppContext';
 import { formatDateKey, getFullDateString } from '../utils/dateUtils';
 import { DiaryEntry } from '../types';
-import { saveImageToFilesystem, getImageSrc } from '../utils/imageUtils';
+import { saveImageToFilesystem, getImageSrc, createThumbnail } from '../utils/imageUtils';
 import ImageViewerModal from './ImageViewerModal';
 import CalendarDay from './CalendarDay';
 
@@ -86,12 +86,20 @@ const CalendarScreen: React.FC = () => {
       await Haptics.impact({ style: ImpactStyle.Medium });
     }
     const key = formatDateKey(selectedDate);
+
+    // Generate thumbnail for the first image if it exists
+    let thumbnail: string | undefined = undefined;
+    if (editImages.length > 0) {
+      thumbnail = await createThumbnail(editImages[0]);
+    }
+
     addDiaryEntry({
       id: key,
       date: key,
       mood: editMood,
       content: editText,
-      images: editImages
+      images: editImages,
+      thumbnail
     });
     setIsModalOpen(false);
   };
@@ -168,9 +176,13 @@ const CalendarScreen: React.FC = () => {
     const [selected] = newImages.splice(index, 1);
     newImages.unshift(selected);
 
+    // Generate new thumbnail for the new main image
+    const thumbnail = await createThumbnail(selected);
+
     addDiaryEntry({
         ...entry,
-        images: newImages
+        images: newImages,
+        thumbnail
     });
   };
 

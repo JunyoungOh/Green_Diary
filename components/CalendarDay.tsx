@@ -12,7 +12,8 @@ interface CalendarDayProps {
 const CalendarDay: React.FC<CalendarDayProps> = React.memo(({ day, isSelected, entry, onClick }) => {
   if (!day) return <div className="h-10 w-full"></div>;
 
-  const bgImage = entry?.images?.[0];
+  // Prefer the thumbnail if available, otherwise fallback to the first image
+  const bgImage = entry?.thumbnail || entry?.images?.[0];
 
   return (
     <button
@@ -58,10 +59,13 @@ const CalendarDay: React.FC<CalendarDayProps> = React.memo(({ day, isSelected, e
   const nextEntryId = nextProps.entry?.id;
   const prevEntryImages = prevProps.entry?.images?.[0];
   const nextEntryImages = nextProps.entry?.images?.[0];
+  const prevEntryThumb = prevProps.entry?.thumbnail;
+  const nextEntryThumb = nextProps.entry?.thumbnail;
 
-  // Only re-render if the entry ID or the main image changes
+  // Only re-render if the entry ID, main image, or thumbnail changes
   if (prevEntryId !== nextEntryId) return false;
   if (prevEntryImages !== nextEntryImages) return false;
+  if (prevEntryThumb !== nextEntryThumb) return false;
 
   return true;
 });
