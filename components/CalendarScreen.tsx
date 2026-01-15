@@ -146,6 +146,33 @@ const CalendarScreen: React.FC = () => {
     setEditImages(prev => prev.filter((_, i) => i !== index));
   };
 
+  const setMainImage = async (index: number) => {
+    if (Capacitor.isNativePlatform()) {
+        await Haptics.impact({ style: ImpactStyle.Light });
+    }
+    if (index === 0) return; // Already main
+    const newImages = [...editImages];
+    const [selected] = newImages.splice(index, 1);
+    newImages.unshift(selected);
+    setEditImages(newImages);
+  };
+
+  const handleSetMainImageImmediate = async (entry: DiaryEntry, index: number) => {
+    if (Capacitor.isNativePlatform()) {
+        await Haptics.impact({ style: ImpactStyle.Light });
+    }
+    if (index === 0) return;
+
+    const newImages = [...entry.images];
+    const [selected] = newImages.splice(index, 1);
+    newImages.unshift(selected);
+
+    addDiaryEntry({
+        ...entry,
+        images: newImages
+    });
+  };
+
   const moods = [
     { icon: 'sentiment_satisfied', label: 'Happy' },
     { icon: 'celebration', label: 'Excited' },
@@ -303,13 +330,19 @@ const CalendarScreen: React.FC = () => {
                            onClick={(e) => e.stopPropagation()} /* Fix: Prevent click propagation to parent */
                         >
                             {selectedEntry.images.slice(1).map((img, idx) => (
-                                <div key={idx} className="shrink-0 w-20 h-20 rounded-2xl overflow-hidden shadow-sm">
+                                <div key={idx} className="relative shrink-0 w-20 h-20 rounded-2xl overflow-hidden shadow-sm group">
                                     <img
                                         src={getImageSrc(img)}
                                         className="w-full h-full object-cover"
                                         alt=""
                                         onClick={(e) => { e.stopPropagation(); setViewImage(getImageSrc(img)); }}
                                     />
+                                    <button
+                                        onClick={(e) => { e.stopPropagation(); handleSetMainImageImmediate(selectedEntry, idx + 1); }}
+                                        className="absolute bottom-1 right-1 p-1 bg-black/50 text-white rounded-full hover:bg-yellow-400 hover:text-white transition-colors"
+                                    >
+                                        <span className="material-symbols-rounded text-sm">star</span>
+                                    </button>
                                 </div>
                             ))}
                         </div>
@@ -433,6 +466,12 @@ const CalendarScreen: React.FC = () => {
                                             className="absolute top-1 right-1 p-1 bg-black/50 text-white rounded-full hover:bg-red-500"
                                         >
                                             <span className="material-symbols-rounded text-[10px]">close</span>
+                                        </button>
+                                        <button
+                                            onClick={(e) => { e.preventDefault(); setMainImage(idx + 1); }}
+                                            className="absolute bottom-1 right-1 p-1 bg-black/50 text-white rounded-full hover:bg-yellow-400 hover:text-white transition-colors"
+                                        >
+                                            <span className="material-symbols-rounded text-[10px]">star</span>
                                         </button>
                                     </div>
                                 ))}
