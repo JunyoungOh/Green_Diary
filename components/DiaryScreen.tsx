@@ -219,7 +219,7 @@ const DiaryScreen: React.FC = () => {
 
   const handleExport = async () => {
     try {
-      const backup = exportData();
+      const backup = await exportData();
       const jsonString = JSON.stringify(backup, null, 2);
       
       const date = new Date().toISOString().split('T')[0];
@@ -291,7 +291,7 @@ const DiaryScreen: React.FC = () => {
     try {
       const text = await file.text();
       const backup: BackupData = JSON.parse(text);
-      const result = importData(backup);
+      const result = await importData(backup);
       
       if (result.success) {
         showBackupMessage('success', result.message);
