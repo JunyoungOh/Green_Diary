@@ -2,8 +2,10 @@ import React, { useState, useEffect, useRef } from 'react';
 import { Filesystem, Directory, Encoding } from '@capacitor/filesystem';
 import { Keyboard } from '@capacitor/keyboard';
 import { Capacitor } from '@capacitor/core';
+import { Haptics, ImpactStyle } from '@capacitor/haptics';
 import { useApp } from '../context/AppContext';
 import { formatDateKey, getDayName, getMonthName } from '../utils/dateUtils';
+import { saveImageToFilesystem, getImageSrc } from '../utils/imageUtils';
 import { BackupData } from '../types';
 import ImageViewerModal from './ImageViewerModal';
 
@@ -65,7 +67,10 @@ const DiaryScreen: React.FC = () => {
     }
   }, [dateKey, getDiaryEntry]);
 
-  const handleSave = () => {
+  const handleSave = async () => {
+    if (Capacitor.isNativePlatform()) {
+      await Haptics.impact({ style: ImpactStyle.Medium });
+    }
     addDiaryEntry({
       id: dateKey,
       date: dateKey,
@@ -77,7 +82,10 @@ const DiaryScreen: React.FC = () => {
     setTimeout(() => setIsSaved(false), 2000);
   };
 
-  const handleSetPassword = () => {
+  const handleSetPassword = async () => {
+    if (Capacitor.isNativePlatform()) {
+      await Haptics.impact({ style: ImpactStyle.Light });
+    }
     if (!passwordInput) return;
     if (passwordInput !== confirmPasswordInput) {
       showBackupMessage('error', '비밀번호가 일치하지 않습니다.');
@@ -90,28 +98,65 @@ const DiaryScreen: React.FC = () => {
     showBackupMessage('success', '비밀번호가 설정되었습니다.');
   };
 
-  const handleRemovePassword = () => {
+  const handleRemovePassword = async () => {
+    if (Capacitor.isNativePlatform()) {
+      await Haptics.impact({ style: ImpactStyle.Light });
+    }
     updateUserProfile({ ...state.userProfile, password: null });
     showBackupMessage('success', '비밀번호가 해제되었습니다.');
   };
 
-  const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files;
     if (files && files.length > 0) {
-      // Process only first file for simplicity in this demo, but could loop
-      const file = files[0]; 
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        if (reader.result) {
-          setImages(prev => [...prev, reader.result as string]);
+      if (Capacitor.isNativePlatform()) {
+        await Haptics.impact({ style: ImpactStyle.Light });
+      }
+
+      const newImages: string[] = [];
+
+      // Process all selected files
+      for (let i = 0; i < files.length; i++) {
+        const file = files[i];
+        try {
+          // Read file as Base64 first
+          const base64 = await new Promise<string>((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onloadend = () => {
+               if (reader.result) resolve(reader.result as string);
+               else reject('Failed to read file');
+            };
+            reader.onerror = reject;
+            reader.readAsDataURL(file);
+          });
+
+          // Save to filesystem and get URI
+          const savedUri = await saveImageToFilesystem(base64);
+          newImages.push(savedUri);
+        } catch (error) {
+          console.error('Error processing image:', error);
         }
-      };
-      reader.readAsDataURL(file);
+      }
+
+      if (newImages.length > 0) {
+        setImages(prev => [...prev, ...newImages]);
+      }
     }
   };
 
   const removeImage = (index: number) => {
     setImages(prev => prev.filter((_, i) => i !== index));
+  };
+
+  const setMainImage = async (index: number) => {
+    if (Capacitor.isNativePlatform()) {
+        await Haptics.impact({ style: ImpactStyle.Light });
+    }
+    if (index === 0) return; // Already main
+    const newImages = [...images];
+    const [selected] = newImages.splice(index, 1);
+    newImages.unshift(selected);
+    setImages(newImages);
   };
 
   const moods = [
@@ -123,6 +168,13 @@ const DiaryScreen: React.FC = () => {
     { icon: 'sentiment_neutral', label: 'Indifferent' },
     { icon: 'sentiment_dissatisfied', label: 'Sad' },
   ];
+
+  const handleMoodSelect = async (label: string) => {
+     if (Capacitor.isNativePlatform()) {
+       await Haptics.impact({ style: ImpactStyle.Light });
+     }
+     setMood(label);
+  };
 
   // Backup functions
   const showBackupMessage = (type: 'success' | 'error', text: string) => {
@@ -466,7 +518,7 @@ const DiaryScreen: React.FC = () => {
             return (
               <button
                 key={m.label}
-                onClick={() => setMood(m.label)}
+                onClick={() => handleMoodSelect(m.label)}
                 className={`group relative flex flex-col items-center justify-center gap-3 min-w-[80px] snap-center transition-all duration-300 ${isSelected ? 'scale-105' : 'opacity-60 hover:opacity-100'}`}
               >
                 <div className={`size-16 rounded-full flex items-center justify-center shadow-lg transition-all duration-300 ${isSelected ? 'bg-primary ring-4 ring-white shadow-primary/30' : 'bg-white border border-gray-100'}`}>
@@ -494,16 +546,21 @@ const DiaryScreen: React.FC = () => {
            <input 
               type="file" 
               accept="image/*" 
+              multiple
               onChange={handleImageUpload}
               className="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10"
             />
           {images.length > 0 ? (
             <div className="w-full aspect-[4/3] rounded-[2rem] overflow-hidden shadow-md relative">
               <img
-                src={images[0]}
+                src={getImageSrc(images[0])}
                 alt="Main memory"
                 className="w-full h-full object-cover"
-                onClick={() => setViewImage(images[0])}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  e.preventDefault();
+                  setViewImage(getImageSrc(images[0]));
+                }}
               />
               <div className="absolute inset-0 bg-black/20 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none">
                 <span className="material-symbols-rounded text-white text-4xl">add_photo_alternate</span>
@@ -551,34 +608,57 @@ const DiaryScreen: React.FC = () => {
           </button>
         )}
 
-        {/* Thumbnail Gallery (Subsequent Images) */}
+        {/* Thumbnail Gallery (All Images) */}
         {images.length > 0 && (
           <div className="mb-6">
              <div className="flex items-center justify-between mb-2">
                 <h3 className="text-sm font-bold text-gray-400 uppercase tracking-wider">More Memories</h3>
              </div>
-             <div className="flex gap-3 overflow-x-auto no-scrollbar pb-2">
-                {images.slice(1).map((img, idx) => (
-                   <div key={idx + 1} className="relative shrink-0 w-24 h-24 rounded-2xl overflow-hidden shadow-sm group">
+             <div className="flex gap-3 overflow-x-auto no-scrollbar pb-2 items-center">
+                {images.map((img, idx) => {
+                  const isMain = idx === 0;
+                  return (
+                   <div
+                      key={idx}
+                      className={`relative shrink-0 w-24 h-24 rounded-2xl overflow-hidden shadow-sm group transition-all duration-300 ${isMain ? 'ring-4 ring-green-400 scale-105 z-10' : ''}`}
+                   >
                       <img
-                        src={img}
-                        alt={`Memory ${idx + 2}`}
+                        src={getImageSrc(img)}
+                        alt={`Memory ${idx + 1}`}
                         className="w-full h-full object-cover"
-                        onClick={() => setViewImage(img)}
+                        onClick={() => setViewImage(getImageSrc(img))}
                       />
+                      {/* Delete Button */}
                       <button 
-                        onClick={() => removeImage(idx + 1)}
-                        className="absolute top-1 right-1 p-1 bg-black/50 text-white rounded-full opacity-0 group-hover:opacity-100 transition-opacity"
+                        onClick={(e) => { e.stopPropagation(); removeImage(idx); }}
+                        className="absolute top-1 right-1 p-1 bg-black/50 text-white rounded-full opacity-0 group-hover:opacity-100 transition-opacity z-20"
                       >
                          <span className="material-symbols-rounded text-sm">close</span>
                       </button>
+
+                      {/* Set Main Button (Star) */}
+                      {!isMain && (
+                        <button
+                          onClick={(e) => { e.stopPropagation(); setMainImage(idx); }}
+                          className="absolute bottom-1 right-1 p-1 bg-black/50 text-white rounded-full opacity-0 group-hover:opacity-100 transition-opacity z-20 hover:bg-yellow-400 hover:text-white"
+                        >
+                           <span className="material-symbols-rounded text-sm">star</span>
+                        </button>
+                      )}
+
+                      {isMain && (
+                         <div className="absolute top-0 left-0 bg-green-500 text-white text-[10px] font-bold px-2 py-0.5 rounded-br-lg z-20">
+                            Main
+                         </div>
+                      )}
                    </div>
-                ))}
+                )})}
                 {/* Add Button for Small Images */}
                  <div className="shrink-0 w-24 h-24 rounded-2xl bg-white border-2 border-dashed border-gray-200 flex items-center justify-center text-gray-400 relative">
                     <input 
                       type="file" 
                       accept="image/*" 
+                      multiple
                       onChange={handleImageUpload}
                       className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
                     />

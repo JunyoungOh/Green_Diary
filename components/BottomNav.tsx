@@ -1,4 +1,6 @@
 import React from 'react';
+import { Capacitor } from '@capacitor/core';
+import { Haptics, ImpactStyle } from '@capacitor/haptics';
 import { Tab } from '../types';
 
 interface BottomNavProps {
@@ -15,6 +17,13 @@ const BottomNav: React.FC<BottomNavProps> = ({ activeTab, onTabChange }) => {
     { id: Tab.Fortune, icon: 'auto_awesome' },
   ];
 
+  const handleTabChange = async (tab: Tab) => {
+    if (Capacitor.isNativePlatform()) {
+      await Haptics.impact({ style: ImpactStyle.Light });
+    }
+    onTabChange(tab);
+  };
+
   return (
     <nav className="shrink-0 bg-white/90 backdrop-blur-xl border-t border-black/[0.03] pb-safe pt-3 px-6 z-20 absolute bottom-0 w-full">
       <ul className="flex items-center justify-between">
@@ -23,7 +32,7 @@ const BottomNav: React.FC<BottomNavProps> = ({ activeTab, onTabChange }) => {
           return (
             <li key={item.id} className="flex-1">
               <button
-                onClick={() => onTabChange(item.id)}
+                onClick={() => handleTabChange(item.id)}
                 className={`w-full flex flex-col items-center justify-center gap-1 group transition-colors duration-300 ${
                   isActive ? 'text-text-main' : 'text-gray-400 hover:text-gray-600'
                 }`}
