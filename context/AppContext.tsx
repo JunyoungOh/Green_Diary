@@ -47,7 +47,7 @@ const createNotificationChannel = async () => {
     if (Capacitor.isNativePlatform()) {
         // Standard channel for all alarms
         await LocalNotifications.createChannel({
-            id: 'greenday_channel_default',
+            id: 'greenday_channel_reminder',
             name: 'GreenDay Alarms',
             description: 'Notifications for your scheduled events',
             importance: 5, // High
@@ -66,8 +66,6 @@ const scheduleNotification = async (event: ScheduleEvent) => {
   // Only schedule if future
   if (notificationDate.getTime() <= Date.now()) return;
 
-  const bodyText = `${event.title} - 지금 시작합니다.`;
-
   // Use a hash of ID for notification ID (needs to be integer for Android)
   let hash = 0;
   for (let i = 0; i < event.id.length; i++) {
@@ -84,11 +82,11 @@ const scheduleNotification = async (event: ScheduleEvent) => {
     await LocalNotifications.schedule({
       notifications: [
         {
-          title: 'GreenDay 일정 알림',
-          body: bodyText,
+          title: `[Reminder] ${event.title}`,
+          body: '',
           id: notifId,
           schedule: { at: notificationDate },
-          channelId: 'greenday_channel_default',
+          channelId: 'greenday_channel_reminder',
           extra: { eventId: event.id, duration: event.alarm.duration }
         }
       ]
@@ -98,8 +96,8 @@ const scheduleNotification = async (event: ScheduleEvent) => {
     const delay = notificationDate.getTime() - Date.now();
     setTimeout(async () => {
       if (Notification.permission === 'granted') {
-        new Notification('GreenDay 일정 알림', {
-          body: bodyText,
+        new Notification(`[Reminder] ${event.title}`, {
+          body: '',
           icon: '/favicon.ico',
           tag: event.id,
         });
