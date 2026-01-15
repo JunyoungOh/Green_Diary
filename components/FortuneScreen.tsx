@@ -2,6 +2,7 @@ import React, { useState, useMemo, useEffect, useRef, useCallback } from 'react'
 import { App as CapacitorApp } from '@capacitor/app';
 import { useApp } from '../context/AppContext';
 import { getFullDateString } from '../utils/dateUtils';
+import { fortuneTexts } from '../utils/fortuneTexts';
 
 // Generate years from 1900 to current year
 const currentYear = new Date().getFullYear();
@@ -291,15 +292,24 @@ const FortuneScreen: React.FC = () => {
   const [activeTab, setActiveTab] = useState<'today' | 'tomorrow'>('today');
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [isDatePickerOpen, setIsDatePickerOpen] = useState(false);
+  const [selectedDetail, setSelectedDetail] = useState<{
+    label: string;
+    score: string;
+    text: string;
+    icon: string;
+    color: string;
+    bg: string;
+  } | null>(null);
 
   useEffect(() => {
-    const isOpen = isSettingsOpen || isDatePickerOpen;
+    const isOpen = isSettingsOpen || isDatePickerOpen || !!selectedDetail;
     setGlobalModalOpen(isOpen);
 
     let backListener: Promise<any>;
     if (isOpen) {
       backListener = CapacitorApp.addListener('backButton', () => {
         if (isDatePickerOpen) setIsDatePickerOpen(false);
+        else if (selectedDetail) setSelectedDetail(null);
         else if (isSettingsOpen) setIsSettingsOpen(false);
       });
     }
@@ -309,7 +319,7 @@ const FortuneScreen: React.FC = () => {
         backListener.then(h => h.remove());
       }
     };
-  }, [isSettingsOpen, isDatePickerOpen, setGlobalModalOpen]);
+  }, [isSettingsOpen, isDatePickerOpen, selectedDetail, setGlobalModalOpen]);
   
   // Settings Form State
   const [name, setName] = useState('');
@@ -355,45 +365,48 @@ const FortuneScreen: React.FC = () => {
     const colorKeys = ['Green', 'Blue', 'Red', 'Gold', 'Silver', 'White', 'Purple', 'Teal'] as const;
     const numberKeys = ['One', 'Three', 'Seven', 'Nine', 'Eleven', 'Twenty', 'Five'] as const;
     
-    // Personalized Texts based on randomness
-    const textsEN = [
-      "Great things are coming your way. Be prepared for a pleasant surprise.",
-      "Take it slow today. Consistency is key to your long term success.",
-      "A friend might need your help today. Reaching out will bring good luck.",
-      "Your creative energy is high. Use it to solve a problem that's been bugging you.",
-      "Patience is a virtue. Wait for the right moment to act.",
-      "An unexpected opportunity will arise. Keep your eyes open.",
-      "Trust your intuition today; it will lead you to the right path.",
-      "Small acts of kindness will return to you tenfold today."
-    ];
-
-    const textsKO = [
-      "좋은 일들이 다가오고 있습니다. 기분 좋은 놀라움을 준비하세요.",
-      "오늘은 천천히 가세요. 꾸준함이 장기적인 성공의 열쇠입니다.",
-      "친구가 당신의 도움을 필요로 할 수 있습니다. 먼저 손을 내밀면 행운이 따릅니다.",
-      "창의적인 에너지가 넘칩니다. 그동안 당신을 괴롭히던 문제를 해결하는 데 사용하세요.",
-      "인내는 미덕입니다. 행동하기에 적절한 순간을 기다리세요.",
-      "뜻밖의 기회가 찾아올 것입니다. 눈을 크게 뜨고 살펴보세요.",
-      "오늘 당신의 직감을 믿으세요. 올바른 길로 안내해 줄 것입니다.",
-      "작은 친절이 오늘 당신에게 열 배로 돌아올 것입니다."
-    ];
-
-    const selectedTexts = language === 'ko' ? textsKO : textsEN;
-    
     const selectedItem = itemKeys[Math.floor(rng() * itemKeys.length)];
     const selectedColor = colorKeys[Math.floor(rng() * colorKeys.length)];
     const selectedNumber = numberKeys[Math.floor(rng() * numberKeys.length)];
 
+    // Generate scores
+    const wealthScore = (rng() * 4 + 1).toFixed(1); // 1.0 to 5.0
+    const loveScore = (rng() * 4 + 1).toFixed(1);
+    const healthScore = (rng() * 4 + 1).toFixed(1);
+    const careerScore = (rng() * 4 + 1).toFixed(1);
+    const overallScore = Math.floor(rng() * 3) + 3; // 3 to 5 stars
+
+    // Helper to get text based on score
+    const getText = (category: keyof typeof fortuneTexts.en, score: number) => {
+      const lang = (language === 'ko' ? 'ko' : 'en') as keyof typeof fortuneTexts;
+      const texts = fortuneTexts[lang][category];
+      if (score >= 4.0) return texts.high[Math.floor(rng() * texts.high.length)];
+      if (score >= 3.0) return texts.mid[Math.floor(rng() * texts.mid.length)];
+      return texts.low[Math.floor(rng() * texts.low.length)];
+    };
+
+    // Overall text comes from 'general' category based on average of scores or just overall random
+    // Let's use overallScore as proxy, mapped to High/Mid/Low
+    // overallScore is 3,4,5. 5=High, 4=Mid, 3=Low? Or random within general?
+    // Let's map overallScore: 5->High, 4->Mid, 3->Low for variety, or use random logic.
+    // Actually, let's use the random logic for variety as before but using new texts
+    const avgScore = (parseFloat(wealthScore) + parseFloat(loveScore) + parseFloat(healthScore) + parseFloat(careerScore)) / 4;
+    const overallText = getText('general', avgScore);
+
     return {
-      overall: Math.floor(rng() * 3) + 3, // 3 to 5 stars
-      text: selectedTexts[Math.floor(rng() * selectedTexts.length)],
+      overall: overallScore,
+      text: overallText,
       item: currentT.items[selectedItem],
       color: currentT.colors[selectedColor],
       number: currentT.numbers[selectedNumber],
-      wealth: (rng() * 2 + 3).toFixed(1),
-      love: (rng() * 2 + 3).toFixed(1),
-      health: (rng() * 2 + 3).toFixed(1),
-      career: (rng() * 2 + 3).toFixed(1),
+      wealth: wealthScore,
+      wealthText: getText('wealth', parseFloat(wealthScore)),
+      love: loveScore,
+      loveText: getText('love', parseFloat(loveScore)),
+      health: healthScore,
+      healthText: getText('health', parseFloat(healthScore)),
+      career: careerScore,
+      careerText: getText('career', parseFloat(careerScore)),
     };
   }, [targetDate, state.userProfile]);
 
@@ -512,13 +525,17 @@ const FortuneScreen: React.FC = () => {
                     <h3 className="ml-1 text-lg font-bold text-text-main">{t.details}</h3>
                     <div className="grid grid-cols-2 gap-3">
                         {[
-                            { label: t.wealth, icon: 'monetization_on', score: fortuneData.wealth, color: 'text-gray-600', bg: 'bg-gray-100' },
-                            { label: t.love, icon: 'favorite', score: fortuneData.love, color: 'text-pink-500', bg: 'bg-pink-50' },
-                            { label: t.health, icon: 'health_and_safety', score: fortuneData.health, color: 'text-teal-600', bg: 'bg-teal-50' },
-                            { label: t.career, icon: 'work', score: fortuneData.career, color: 'text-purple-600', bg: 'bg-purple-50' },
+                            { label: t.wealth, icon: 'monetization_on', score: fortuneData.wealth, text: fortuneData.wealthText, color: 'text-gray-600', bg: 'bg-gray-100' },
+                            { label: t.love, icon: 'favorite', score: fortuneData.love, text: fortuneData.loveText, color: 'text-pink-500', bg: 'bg-pink-50' },
+                            { label: t.health, icon: 'health_and_safety', score: fortuneData.health, text: fortuneData.healthText, color: 'text-teal-600', bg: 'bg-teal-50' },
+                            { label: t.career, icon: 'work', score: fortuneData.career, text: fortuneData.careerText, color: 'text-purple-600', bg: 'bg-purple-50' },
                         ].map((item, i) => (
-                            <div key={i} className="flex flex-col justify-between rounded-2xl bg-white p-4 shadow-sm ring-1 ring-black/5">
-                                <div className="mb-3 flex items-start justify-between">
+                            <button
+                                key={i}
+                                onClick={() => setSelectedDetail(item)}
+                                className="flex flex-col justify-between rounded-2xl bg-white p-4 shadow-sm ring-1 ring-black/5 hover:bg-gray-50 active:scale-[0.98] transition-all text-left"
+                            >
+                                <div className="w-full mb-3 flex items-start justify-between">
                                     <div className={`flex size-8 items-center justify-center rounded-full ${item.bg}`}>
                                         <span className={`material-symbols-rounded text-lg ${item.color}`}>{item.icon}</span>
                                     </div>
@@ -528,7 +545,7 @@ const FortuneScreen: React.FC = () => {
                                     </div>
                                 </div>
                                 <p className="font-bold text-text-main">{item.label}</p>
-                            </div>
+                            </button>
                         ))}
                     </div>
                 </div>
@@ -610,6 +627,43 @@ const FortuneScreen: React.FC = () => {
                 {t.saveProfile}
             </button>
           </div>
+        </div>
+      )}
+
+      {/* Detail Modal */}
+      {selectedDetail && (
+        <div className="absolute inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-6 animate-fade-in" onClick={() => setSelectedDetail(null)}>
+           <div className="bg-white w-full max-w-sm rounded-[2rem] p-6 shadow-2xl relative" onClick={e => e.stopPropagation()}>
+                <button
+                    onClick={() => setSelectedDetail(null)}
+                    className="absolute top-4 right-4 p-2 rounded-full hover:bg-gray-100 transition-colors"
+                >
+                    <span className="material-symbols-rounded text-gray-400">close</span>
+                </button>
+
+                <div className="flex flex-col items-center text-center">
+                     <div className={`flex size-16 items-center justify-center rounded-full ${selectedDetail.bg} mb-4`}>
+                        <span className={`material-symbols-rounded text-3xl ${selectedDetail.color}`}>{selectedDetail.icon}</span>
+                     </div>
+                     <h3 className="text-xl font-bold text-text-main mb-2">{selectedDetail.label}</h3>
+
+                     <div className="flex items-center gap-1 mb-6 bg-gray-50 px-3 py-1 rounded-full">
+                         <span className="text-lg font-bold text-text-main">{selectedDetail.score}</span>
+                         <span className="material-symbols-rounded icon-filled text-primary text-xl">star</span>
+                     </div>
+
+                     <p className="text-lg font-medium leading-relaxed text-gray-600 mb-4">
+                        {selectedDetail.text}
+                     </p>
+
+                     <button
+                        onClick={() => setSelectedDetail(null)}
+                        className="w-full py-3 rounded-xl font-bold bg-gray-100 text-gray-600 hover:bg-gray-200 transition-colors mt-2"
+                     >
+                        Close
+                     </button>
+                </div>
+           </div>
         </div>
       )}
     </div>

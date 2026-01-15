@@ -173,9 +173,6 @@ const ScheduleScreen: React.FC = () => {
        {/* Top Header */}
       <header className="flex items-center justify-between px-6 py-4 pt-8 sticky top-0 z-20 bg-[#f6f8f6]/95 backdrop-blur-md">
         <h2 className="text-2xl font-bold tracking-tight text-text-main">My Schedule</h2>
-        <button className="p-2 rounded-full hover:bg-gray-100 transition-colors">
-          <span className="material-symbols-rounded text-text-main">filter_list</span>
-        </button>
       </header>
 
       {/* Toggle */}
