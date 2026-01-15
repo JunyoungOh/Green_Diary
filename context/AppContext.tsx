@@ -5,6 +5,7 @@ import { Capacitor } from '@capacitor/core';
 import { App as CapacitorApp } from '@capacitor/app';
 import { Keyboard } from '@capacitor/keyboard';
 import { readImageFromFilesystem, saveImageToFilesystem } from '../utils/imageUtils';
+import { db, migrateFromLocalStorage } from '../db';
 
 const BACKUP_VERSION = '1.0.0';
 
@@ -140,14 +141,8 @@ const initialState: AppState = {
 };
 
 export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
-  const [state, setState] = useState<AppState>(() => {
-    try {
-      const localData = localStorage.getItem('greenDayData');
-      return localData ? JSON.parse(localData) : initialState;
-    } catch {
-      return initialState;
-    }
-  });
+  const [state, setState] = useState<AppState>(initialState);
+  const [isLoading, setIsLoading] = useState(true);
   
   const [isKeyboardOpen, setIsKeyboardOpen] = useState(false);
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -161,18 +156,37 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   const lastActiveTime = useRef<number>(Date.now());
   const isInitialMount = useRef(true);
 
-  // Initialize lock state
+  // Initialize DB and Load Data
   useEffect(() => {
-    if (isInitialMount.current) {
-      if (state.userProfile.password) {
+    const init = async () => {
+      // 1. Migrate if needed
+      await migrateFromLocalStorage();
+
+      // 2. Fetch all data
+      const [entries, events, notes, profile] = await Promise.all([
+        db.diaryEntries.toArray(),
+        db.scheduleEvents.toArray(),
+        db.notes.toArray(),
+        db.userProfile.get('current_user')
+      ]);
+
+      const newState: AppState = {
+        diaryEntries: entries || [],
+        scheduleEvents: events || [],
+        notes: notes || [],
+        userProfile: profile || { name: '', birthDate: '', language: 'en' }
+      };
+
+      setState(newState);
+      setIsLoading(false);
+
+      // Check lock state after loading profile
+      if (newState.userProfile.password) {
         setIsLocked(true);
       }
-    }
+    };
+    init();
   }, []);
-
-  useEffect(() => {
-    localStorage.setItem('greenDayData', JSON.stringify(state));
-  }, [state]);
 
   useEffect(() => {
     localStorage.setItem('activeTab', activeTab);
@@ -274,7 +288,8 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     }
   }, [state.userProfile.password]);
 
-  const addDiaryEntry = (entry: DiaryEntry) => {
+  const addDiaryEntry = async (entry: DiaryEntry) => {
+    await db.diaryEntries.put(entry);
     setState(prev => {
       const filtered = prev.diaryEntries.filter(e => e.date !== entry.date);
       return { ...prev, diaryEntries: [...filtered, entry] };
@@ -285,21 +300,30 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     return state.diaryEntries.find(e => e.date === date);
   };
 
-  const deleteDiaryEntry = (date: string) => {
+  const deleteDiaryEntry = async (date: string) => {
+    // We need to find the entry ID to delete by key, but here we treat date as key often.
+    // However, our schema says 'id' is PK.
+    // In DiaryScreen/CalendarScreen, we use formatDateKey(date) as ID usually.
+    // Let's ensure we delete by the correct ID.
+    // If we look at previous code: addDiaryEntry passes { id: key, date: key ... }
+    // So ID is the date string.
+    await db.diaryEntries.delete(date);
     setState(prev => ({
       ...prev,
       diaryEntries: prev.diaryEntries.filter(e => e.date !== date)
     }));
   };
 
-  const addScheduleEvent = (event: ScheduleEvent) => {
+  const addScheduleEvent = async (event: ScheduleEvent) => {
+    await db.scheduleEvents.put(event);
     setState(prev => ({ ...prev, scheduleEvents: [...prev.scheduleEvents, event] }));
     if (event.alarm && event.time && !event.completed) {
       scheduleNotification(event);
     }
   };
 
-  const updateScheduleEvent = (event: ScheduleEvent) => {
+  const updateScheduleEvent = async (event: ScheduleEvent) => {
+    await db.scheduleEvents.put(event);
     setState(prev => ({
       ...prev,
       scheduleEvents: prev.scheduleEvents.map(e => e.id === event.id ? event : e)
@@ -310,25 +334,27 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     }
   };
 
-  const toggleScheduleEvent = (id: string) => {
-    setState(prev => {
-      const updatedEvents = prev.scheduleEvents.map(e => {
-        if (e.id === id) {
-          const updated = { ...e, completed: !e.completed };
-          if (updated.completed) {
+  const toggleScheduleEvent = async (id: string) => {
+    const event = state.scheduleEvents.find(e => e.id === id);
+    if (event) {
+        const updated = { ...event, completed: !event.completed };
+        await db.scheduleEvents.put(updated);
+
+        setState(prev => {
+            const updatedEvents = prev.scheduleEvents.map(e => e.id === id ? updated : e);
+            return { ...prev, scheduleEvents: updatedEvents };
+        });
+
+        if (updated.completed) {
             cancelNotification(id);
-          } else if (updated.alarm && updated.time) {
+        } else if (updated.alarm && updated.time) {
             scheduleNotification(updated);
-          }
-          return updated;
         }
-        return e;
-      });
-      return { ...prev, scheduleEvents: updatedEvents };
-    });
+    }
   };
 
-  const deleteScheduleEvent = (id: string) => {
+  const deleteScheduleEvent = async (id: string) => {
+    await db.scheduleEvents.delete(id);
     cancelNotification(id);
     setState(prev => ({
       ...prev,
@@ -336,31 +362,40 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     }));
   };
 
-  const addNote = (note: Note) => {
+  const addNote = async (note: Note) => {
+    await db.notes.put(note);
     setState(prev => ({ ...prev, notes: [note, ...prev.notes] }));
   };
 
-  const updateNote = (note: Note) => {
+  const updateNote = async (note: Note) => {
+    await db.notes.put(note);
     setState(prev => ({
       ...prev,
       notes: prev.notes.map(n => n.id === note.id ? note : n)
     }));
   };
 
-  const deleteNote = (id: string) => {
+  const deleteNote = async (id: string) => {
+    await db.notes.delete(id);
     setState(prev => ({ ...prev, notes: prev.notes.filter(n => n.id !== id) }));
   };
 
-  const togglePinNote = (id: string) => {
-    setState(prev => ({
-      ...prev,
-      notes: prev.notes.map(n => 
-        n.id === id ? { ...n, pinned: !n.pinned } : n
-      ).sort((a, b) => (b.pinned === a.pinned ? 0 : b.pinned ? 1 : -1))
-    }));
+  const togglePinNote = async (id: string) => {
+    const note = state.notes.find(n => n.id === id);
+    if (note) {
+        const updated = { ...note, pinned: !note.pinned };
+        await db.notes.put(updated);
+        setState(prev => ({
+            ...prev,
+            notes: prev.notes.map(n =>
+                n.id === id ? updated : n
+            ).sort((a, b) => (b.pinned === a.pinned ? 0 : b.pinned ? 1 : -1))
+        }));
+    }
   };
 
-  const updateUserProfile = (profile: UserProfile) => {
+  const updateUserProfile = async (profile: UserProfile) => {
+    await db.userProfile.put(profile, 'current_user');
     setState(prev => ({ ...prev, userProfile: profile }));
   };
 
@@ -445,6 +480,18 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
           }
         }
       }
+
+      // Update DB with imported data
+      await db.transaction('rw', db.diaryEntries, db.scheduleEvents, db.notes, db.userProfile, async () => {
+          await db.diaryEntries.clear();
+          await db.scheduleEvents.clear();
+          await db.notes.clear();
+
+          if (data.diaryEntries?.length) await db.diaryEntries.bulkPut(data.diaryEntries);
+          if (data.scheduleEvents?.length) await db.scheduleEvents.bulkPut(data.scheduleEvents);
+          if (data.notes?.length) await db.notes.bulkPut(data.notes);
+          if (data.userProfile) await db.userProfile.put(data.userProfile, 'current_user');
+      });
 
       setState({
         diaryEntries: data.diaryEntries || [],
