@@ -41,6 +41,7 @@ export interface UserProfile {
   name: string;
   birthDate: string; // YYYY-MM-DD
   language: 'en' | 'ko';
+  password?: string | null;
 }
 
 export interface AppState {
@@ -73,6 +74,8 @@ export type AppContextType = {
   deleteNote: (id: string) => void;
   togglePinNote: (id: string) => void;
   updateUserProfile: (profile: UserProfile) => void;
+  lockApp: () => void;
+  unlockApp: () => void;
   exportData: () => BackupData;
   importData: (backup: BackupData) => { success: boolean; message: string };
 };

@@ -8,6 +8,7 @@ import CalendarScreen from './components/CalendarScreen';
 import ScheduleScreen from './components/ScheduleScreen';
 import NotesScreen from './components/NotesScreen';
 import FortuneScreen from './components/FortuneScreen';
+import LockScreen from './components/LockScreen';
 import { Tab } from './types';
 
 const App: React.FC = () => {
@@ -17,7 +18,7 @@ const App: React.FC = () => {
     return (saved as Tab) || Tab.Diary;
   });
 
-  const { isKeyboardOpen, isModalOpen } = useApp();
+  const { isKeyboardOpen, isModalOpen, isLocked } = useApp();
 
   useEffect(() => {
     localStorage.setItem('activeTab', activeTab);
@@ -64,6 +65,7 @@ const App: React.FC = () => {
 
   return (
     <div className="flex flex-col h-full w-full bg-surface relative">
+      {isLocked && <LockScreen />}
       <main className="flex-1 h-full w-full overflow-hidden relative">
         {renderScreen()}
       </main>
