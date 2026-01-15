@@ -479,7 +479,7 @@ const FortuneScreen: React.FC = () => {
                     <div className="size-20 bg-green-50 rounded-full flex items-center justify-center mb-4">
                         <span className="material-symbols-rounded text-4xl text-primary-dark">person_add</span>
                     </div>
-                    <h3 className="text-xl font-bold text-text-main mb-2">{t.setupProfile}</h3>
+                    <h3 className="text-xl font-bold text-gray-900 mb-2">{t.setupProfile}</h3>
                     <p className="text-gray-500 text-sm mb-6 max-w-[200px]">
                         {t.setupProfileDesc}
                     </p>
@@ -496,7 +496,7 @@ const FortuneScreen: React.FC = () => {
                 <div className="flex justify-center">
                     <div className="flex items-center gap-2 rounded-full bg-white px-4 py-1.5 shadow-sm ring-1 ring-black/5">
                         <span className="material-symbols-rounded text-base text-primary-dark">auto_awesome</span>
-                        <p className="text-xs font-medium text-text-muted">{t.fortuneFor} {state.userProfile.name}</p>
+                        <p className="text-xs font-medium text-gray-500">{t.fortuneFor} {state.userProfile.name}</p>
                     </div>
                 </div>
 
@@ -505,7 +505,7 @@ const FortuneScreen: React.FC = () => {
                     <div className="absolute inset-0 bg-gradient-to-br from-primary/10 via-transparent to-transparent opacity-50"></div>
                     <div className="relative p-6">
                         <div className="mb-4 flex items-center justify-between">
-                            <h3 className="text-xl font-bold tracking-tight text-text-main">{t.overall}</h3>
+                            <h3 className="text-xl font-bold tracking-tight text-gray-900">{t.overall}</h3>
                             <div className="flex gap-0.5 text-primary">
                                 {[1,2,3,4,5].map(i => (
                                     <span key={i} className={`material-symbols-rounded text-[20px] ${i <= fortuneData.overall ? 'icon-filled' : 'opacity-30'}`}>star</span>
@@ -531,11 +531,11 @@ const FortuneScreen: React.FC = () => {
                         ].map((item, i) => (
                             <div key={i} className="flex flex-col items-center justify-center gap-3 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-black/5">
                                 <div className="flex size-14 items-center justify-center rounded-full bg-white shadow-md border border-gray-100">
-                                    <span className="material-symbols-rounded text-[28px] text-text-main">{item.icon}</span>
+                                    <span className="material-symbols-rounded text-[28px] text-gray-900">{item.icon}</span>
                                 </div>
                                 <div className="text-center">
                                     <p className="text-[10px] uppercase tracking-wider text-gray-400 font-bold mb-0.5">{item.label}</p>
-                                    <p className="font-bold text-text-main text-sm">{item.val}</p>
+                                    <p className="font-bold text-gray-900 text-sm">{item.val}</p>
                                 </div>
                             </div>
                         ))}
@@ -559,14 +559,14 @@ const FortuneScreen: React.FC = () => {
                             >
                                 <div className="w-full mb-3 flex items-start justify-between">
                                     <div className="flex size-12 items-center justify-center rounded-full bg-white shadow-sm border border-gray-100">
-                                        <span className="material-symbols-rounded text-[24px] text-text-main">{item.icon}</span>
+                                        <span className="material-symbols-rounded text-[24px] text-gray-900">{item.icon}</span>
                                     </div>
                                     <div className="flex items-center gap-0.5 text-primary">
-                                        <span className="text-xs font-bold text-text-main mr-1">{item.score}</span>
+                                        <span className="text-xs font-bold text-gray-900 mr-1">{item.score}</span>
                                         <span className="material-symbols-rounded icon-filled text-[14px]">star</span>
                                     </div>
                                 </div>
-                                <p className="font-bold text-text-main">{item.label}</p>
+                                <p className="font-bold text-gray-900">{item.label}</p>
                             </button>
                         ))}
                     </div>
@@ -580,9 +580,9 @@ const FortuneScreen: React.FC = () => {
         <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-end sm:items-center justify-center">
           <div className="bg-white w-full max-w-md rounded-t-[2rem] sm:rounded-[2rem] p-6 pb-safe animate-slide-up shadow-2xl flex flex-col relative">
              <div className="flex items-center justify-between mb-6">
-                 <h3 className="text-xl font-bold text-text-main">{t.fortuneSettings}</h3>
+                 <h3 className="text-xl font-bold text-gray-900">{t.fortuneSettings}</h3>
                  <button onClick={() => setIsSettingsOpen(false)} className="p-2 rounded-full hover:bg-gray-100 transition-colors">
-                    <span className="material-symbols-rounded">close</span>
+                    <span className="material-symbols-rounded text-gray-500">close</span>
                  </button>
              </div>
              
@@ -592,13 +592,13 @@ const FortuneScreen: React.FC = () => {
                     <div className="flex rounded-xl bg-gray-50 p-1">
                         <button 
                             onClick={() => setLanguage('ko')}
-                            className={`flex-1 py-3 rounded-lg text-sm font-bold transition-all ${language === 'ko' ? 'bg-white shadow-sm text-text-main' : 'text-gray-400'}`}
+                            className={`flex-1 py-3 rounded-lg text-sm font-bold transition-all ${language === 'ko' ? 'bg-white shadow-sm text-gray-900' : 'text-gray-400'}`}
                         >
                             한국어
                         </button>
                         <button 
                             onClick={() => setLanguage('en')}
-                            className={`flex-1 py-3 rounded-lg text-sm font-bold transition-all ${language === 'en' ? 'bg-white shadow-sm text-text-main' : 'text-gray-400'}`}
+                            className={`flex-1 py-3 rounded-lg text-sm font-bold transition-all ${language === 'en' ? 'bg-white shadow-sm text-gray-900' : 'text-gray-400'}`}
                         >
                             English
                         </button>
@@ -610,7 +610,7 @@ const FortuneScreen: React.FC = () => {
                     <input 
                         type="text" 
                         placeholder={t.enterName}
-                        className="w-full p-4 bg-gray-50 rounded-xl border-none focus:ring-2 focus:ring-primary font-bold text-text-main placeholder-gray-300"
+                        className="w-full p-4 bg-gray-50 rounded-xl border-none focus:ring-2 focus:ring-primary font-bold text-gray-900 placeholder-gray-300"
                         value={name}
                         onChange={e => setName(e.target.value)}
                     />
@@ -623,7 +623,7 @@ const FortuneScreen: React.FC = () => {
                         onClick={() => setIsDatePickerOpen(true)}
                         className="w-full p-4 bg-gray-50 rounded-xl border-none text-left flex items-center justify-between hover:bg-gray-100 transition-colors"
                     >
-                        <span className={`font-bold ${birthDate ? 'text-text-main' : 'text-gray-300'}`}>
+                        <span className={`font-bold ${birthDate ? 'text-gray-900' : 'text-gray-300'}`}>
                             {birthDate ? formatDisplayDate(birthDate) : t.selectBirthDate}
                         </span>
                         <span className="material-symbols-rounded text-gray-400">calendar_month</span>

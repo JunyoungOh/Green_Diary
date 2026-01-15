@@ -141,7 +141,7 @@ const NotesScreen: React.FC = () => {
                          <div className="absolute -right-4 -top-4 w-16 h-16 bg-primary/20 rounded-full blur-xl"></div>
                     )}
                     <div className="flex justify-between items-start mb-2">
-                         <h3 className="font-bold text-lg leading-tight text-text-main truncate flex-1 mr-2">{note.title}</h3>
+                         <h3 className="font-bold text-lg leading-tight text-gray-900 truncate flex-1 mr-2">{note.title}</h3>
                          <button 
                             onClick={async (e) => {
                                 e.stopPropagation();
@@ -192,22 +192,22 @@ const NotesScreen: React.FC = () => {
         <div className="absolute inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-end sm:items-center justify-center">
           <div className="bg-white w-full max-w-md rounded-t-[2rem] sm:rounded-[2rem] p-6 pb-safe animate-slide-up shadow-2xl flex flex-col h-[90%] sm:h-[85%] relative">
              <div className="flex items-center justify-between mb-4">
-                 <h3 className="text-xl font-bold">{editId ? 'Edit Note' : 'New Note'}</h3>
+                 <h3 className="text-xl font-bold text-gray-900">{editId ? 'Edit Note' : 'New Note'}</h3>
                  <button onClick={() => setShowModal(false)} className="p-2 rounded-full hover:bg-gray-100 transition-colors">
-                    <span className="material-symbols-rounded">close</span>
+                    <span className="material-symbols-rounded text-gray-500">close</span>
                  </button>
              </div>
              
              <input 
                type="text" 
                placeholder="Title" 
-               className="w-full p-4 bg-gray-50 rounded-xl border-none mb-4 focus:ring-2 focus:ring-primary font-bold text-lg"
+               className="w-full p-4 bg-gray-50 rounded-xl border-none mb-4 focus:ring-2 focus:ring-primary font-bold text-lg text-gray-900 placeholder-gray-400"
                value={newNoteTitle}
                onChange={e => setNewNoteTitle(e.target.value)}
              />
              <textarea 
                placeholder="Write something..." 
-               className="flex-1 w-full p-4 bg-gray-50 rounded-xl border-none mb-4 focus:ring-2 focus:ring-primary resize-none text-base leading-relaxed"
+               className="flex-1 w-full p-4 bg-gray-50 rounded-xl border-none mb-4 focus:ring-2 focus:ring-primary resize-none text-base leading-relaxed text-gray-900 placeholder-gray-400"
                value={newNoteContent}
                onChange={e => setNewNoteContent(e.target.value)}
              />

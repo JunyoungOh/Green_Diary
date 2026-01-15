@@ -210,8 +210,8 @@ const ScheduleScreen: React.FC = () => {
                         >
                             <div className={`w-1.5 h-12 rounded-full ${evt.color} mr-4 shrink-0`}></div>
                             <div className="flex-1 min-w-0">
-                                <p className="text-base font-bold truncate mb-1 text-text-main">{evt.title}</p>
-                                <div className="flex items-center text-text-muted text-sm">
+                                <p className="text-base font-bold truncate mb-1 text-gray-900">{evt.title}</p>
+                                <div className="flex items-center text-gray-500 text-sm">
                                     <span className="truncate">
                                         {evt.date !== (evt.endDate || evt.date)
                                             ? `${evt.date} ~ ${evt.endDate}`
@@ -368,13 +368,13 @@ const ScheduleScreen: React.FC = () => {
       {showModal && (
         <div className="absolute inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-end sm:items-center justify-center">
           <div className="bg-white w-full max-w-md rounded-t-[2rem] sm:rounded-[2rem] p-6 pb-safe animate-slide-up shadow-2xl overflow-y-auto max-h-[90%]">
-             <h3 className="text-xl font-bold mb-6">{editId ? 'Edit Event' : 'New Event'}</h3>
+             <h3 className="text-xl font-bold mb-6 text-gray-900">{editId ? 'Edit Event' : 'New Event'}</h3>
              
              {/* Title */}
              <input 
                type="text" 
                placeholder="Event Title" 
-               className="w-full p-4 bg-gray-50 rounded-xl border-none mb-4 focus:ring-2 focus:ring-primary font-bold"
+               className="w-full p-4 bg-gray-50 rounded-xl border-none mb-4 focus:ring-2 focus:ring-primary font-bold text-gray-900"
                value={newEventTitle}
                onChange={e => setNewEventTitle(e.target.value)}
              />
