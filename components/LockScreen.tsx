@@ -1,4 +1,6 @@
 import React, { useState, useEffect } from 'react';
+import { Capacitor } from '@capacitor/core';
+import { Haptics, ImpactStyle } from '@capacitor/haptics';
 import { useApp } from '../context/AppContext';
 
 const LockScreen: React.FC = () => {
@@ -6,7 +8,10 @@ const LockScreen: React.FC = () => {
   const [input, setInput] = useState('');
   const [error, setError] = useState(false);
 
-  const handleNumberClick = (num: string) => {
+  const handleNumberClick = async (num: string) => {
+    if (Capacitor.isNativePlatform()) {
+      await Haptics.impact({ style: ImpactStyle.Light });
+    }
     if (input.length < 4) {
       const newInput = input + num;
       setInput(newInput);
@@ -16,7 +21,10 @@ const LockScreen: React.FC = () => {
     }
   };
 
-  const handleDelete = () => {
+  const handleDelete = async () => {
+    if (Capacitor.isNativePlatform()) {
+      await Haptics.impact({ style: ImpactStyle.Light });
+    }
     setInput(prev => prev.slice(0, -1));
     setError(false);
   };

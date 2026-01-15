@@ -1,5 +1,7 @@
 import React, { useState } from 'react';
 import { App as CapacitorApp } from '@capacitor/app';
+import { Capacitor } from '@capacitor/core';
+import { Haptics, ImpactStyle } from '@capacitor/haptics';
 import { useApp } from '../context/AppContext';
 import { Note } from '../types';
 
@@ -45,7 +47,10 @@ const NotesScreen: React.FC = () => {
     setNewNoteCreatedAt(Date.now());
   };
 
-  const handleOpenNew = () => {
+  const handleOpenNew = async () => {
+    if (Capacitor.isNativePlatform()) {
+      await Haptics.impact({ style: ImpactStyle.Light });
+    }
     resetForm();
     setShowModal(true);
   };
@@ -59,7 +64,10 @@ const NotesScreen: React.FC = () => {
     setShowModal(true);
   };
 
-  const handleSaveNote = () => {
+  const handleSaveNote = async () => {
+    if (Capacitor.isNativePlatform()) {
+      await Haptics.impact({ style: ImpactStyle.Medium });
+    }
     if (!newNoteTitle && !newNoteContent) return;
     
     const noteData: Note = {
@@ -81,7 +89,10 @@ const NotesScreen: React.FC = () => {
     resetForm();
   };
 
-  const handleDeleteFromModal = () => {
+  const handleDeleteFromModal = async () => {
+    if (Capacitor.isNativePlatform()) {
+        await Haptics.impact({ style: ImpactStyle.Medium });
+    }
     if (editId) {
         deleteNote(editId);
         setShowModal(false);
@@ -132,7 +143,11 @@ const NotesScreen: React.FC = () => {
                     <div className="flex justify-between items-start mb-2">
                          <h3 className="font-bold text-lg leading-tight text-text-main truncate flex-1 mr-2">{note.title}</h3>
                          <button 
-                            onClick={(e) => { e.stopPropagation(); togglePinNote(note.id); }}
+                            onClick={async (e) => {
+                                e.stopPropagation();
+                                if (Capacitor.isNativePlatform()) await Haptics.impact({ style: ImpactStyle.Light });
+                                togglePinNote(note.id);
+                            }}
                             className={`p-1 rounded-full hover:bg-black/5 ${note.pinned ? 'text-primary' : 'text-gray-300'}`}
                          >
                              <span className="material-symbols-rounded text-[20px] icon-filled">push_pin</span>
@@ -147,7 +162,11 @@ const NotesScreen: React.FC = () => {
                              {new Date(note.createdAt).toLocaleDateString()}
                         </span>
                         <button 
-                            onClick={(e) => { e.stopPropagation(); deleteNote(note.id); }}
+                            onClick={async (e) => {
+                                e.stopPropagation();
+                                if (Capacitor.isNativePlatform()) await Haptics.impact({ style: ImpactStyle.Medium });
+                                deleteNote(note.id);
+                            }}
                             className="p-1 text-gray-300 hover:text-red-400 transition-colors"
                         >
                              <span className="material-symbols-rounded text-[18px]">delete</span>

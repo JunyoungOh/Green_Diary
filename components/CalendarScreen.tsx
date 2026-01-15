@@ -1,8 +1,11 @@
 import React, { useState, useEffect } from 'react';
 import { App as CapacitorApp } from '@capacitor/app';
+import { Capacitor } from '@capacitor/core';
+import { Haptics, ImpactStyle } from '@capacitor/haptics';
 import { useApp } from '../context/AppContext';
 import { formatDateKey, getFullDateString } from '../utils/dateUtils';
 import { DiaryEntry } from '../types';
+import { saveImageToFilesystem, getImageSrc } from '../utils/imageUtils';
 import ImageViewerModal from './ImageViewerModal';
 
 const CalendarScreen: React.FC = () => {
@@ -77,7 +80,10 @@ const CalendarScreen: React.FC = () => {
     setIsModalOpen(true);
   };
 
-  const saveEntry = () => {
+  const saveEntry = async () => {
+    if (Capacitor.isNativePlatform()) {
+      await Haptics.impact({ style: ImpactStyle.Medium });
+    }
     const key = formatDateKey(selectedDate);
     addDiaryEntry({
       id: key,
@@ -89,23 +95,50 @@ const CalendarScreen: React.FC = () => {
     setIsModalOpen(false);
   };
 
-  const handleDeleteEntry = () => {
+  const handleDeleteEntry = async () => {
+      if (Capacitor.isNativePlatform()) {
+        await Haptics.impact({ style: ImpactStyle.Medium });
+      }
       const key = formatDateKey(selectedDate);
       deleteDiaryEntry(key);
       setIsModalOpen(false);
   };
 
-  const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files;
     if (files && files.length > 0) {
-      const file = files[0]; 
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        if (reader.result) {
-          setEditImages(prev => [...prev, reader.result as string]);
+      if (Capacitor.isNativePlatform()) {
+        await Haptics.impact({ style: ImpactStyle.Light });
+      }
+
+      const newImages: string[] = [];
+
+      // Process all selected files
+      for (let i = 0; i < files.length; i++) {
+        const file = files[i];
+        try {
+          // Read file as Base64 first
+          const base64 = await new Promise<string>((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onloadend = () => {
+               if (reader.result) resolve(reader.result as string);
+               else reject('Failed to read file');
+            };
+            reader.onerror = reject;
+            reader.readAsDataURL(file);
+          });
+
+          // Save to filesystem and get URI
+          const savedUri = await saveImageToFilesystem(base64);
+          newImages.push(savedUri);
+        } catch (error) {
+          console.error('Error processing image:', error);
         }
-      };
-      reader.readAsDataURL(file);
+      }
+
+      if (newImages.length > 0) {
+        setEditImages(prev => [...prev, ...newImages]);
+      }
     }
   };
 
@@ -168,7 +201,7 @@ const CalendarScreen: React.FC = () => {
                  {bgImage && (
                     <div 
                         className="absolute inset-0 bg-cover bg-center opacity-40 transition-opacity"
-                        style={{ backgroundImage: `url(${bgImage})` }}
+                        style={{ backgroundImage: `url(${getImageSrc(bgImage)})` }}
                     />
                  )}
 
@@ -246,10 +279,10 @@ const CalendarScreen: React.FC = () => {
                     {selectedEntry.images && selectedEntry.images.length > 0 && (
                         <div className="relative w-full aspect-[4/3] rounded-[2rem] overflow-hidden shadow-soft group cursor-pointer">
                             <img 
-                                src={selectedEntry.images[0]} 
+                                src={getImageSrc(selectedEntry.images[0])}
                                 alt="Daily" 
                                 className="w-full h-full object-cover transform transition-transform duration-700 group-hover:scale-105"
-                                onClick={(e) => { e.stopPropagation(); setViewImage(selectedEntry.images[0]); }}
+                                onClick={(e) => { e.stopPropagation(); setViewImage(getImageSrc(selectedEntry.images[0])); }}
                             />
                             {selectedEntry.images.length > 1 && (
                                 <div className="absolute bottom-3 right-3 bg-black/60 text-white text-xs font-bold px-3 py-1 rounded-full">
@@ -265,14 +298,17 @@ const CalendarScreen: React.FC = () => {
 
                     {/* Thumbnail Gallery Row (if more than 1 image) */}
                     {selectedEntry.images && selectedEntry.images.length > 1 && (
-                        <div className="flex gap-3 overflow-x-auto no-scrollbar pb-2">
+                        <div
+                           className="flex gap-3 overflow-x-auto no-scrollbar pb-2"
+                           onClick={(e) => e.stopPropagation()} /* Fix: Prevent click propagation to parent */
+                        >
                             {selectedEntry.images.slice(1).map((img, idx) => (
                                 <div key={idx} className="shrink-0 w-20 h-20 rounded-2xl overflow-hidden shadow-sm">
                                     <img
-                                        src={img}
+                                        src={getImageSrc(img)}
                                         className="w-full h-full object-cover"
                                         alt=""
-                                        onClick={(e) => { e.stopPropagation(); setViewImage(img); }}
+                                        onClick={(e) => { e.stopPropagation(); setViewImage(getImageSrc(img)); }}
                                     />
                                 </div>
                             ))}
@@ -368,6 +404,7 @@ const CalendarScreen: React.FC = () => {
                             <input 
                                 type="file" 
                                 accept="image/*" 
+                                multiple
                                 onChange={handleImageUpload}
                                 className="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10"
                             />
@@ -377,7 +414,7 @@ const CalendarScreen: React.FC = () => {
                     ) : (
                         <div className="flex flex-col gap-3">
                              <div className="relative w-full aspect-[21/9] rounded-2xl overflow-hidden group">
-                                <img src={editImages[0]} className="w-full h-full object-cover" alt="Main" />
+                                <img src={getImageSrc(editImages[0])} className="w-full h-full object-cover" alt="Main" />
                                 <button 
                                     onClick={() => removeImage(0)}
                                     className="absolute top-2 right-2 p-1.5 bg-black/50 text-white rounded-full hover:bg-red-500 transition-colors"
@@ -390,7 +427,7 @@ const CalendarScreen: React.FC = () => {
                              <div className="flex gap-2 overflow-x-auto no-scrollbar">
                                 {editImages.slice(1).map((img, idx) => (
                                     <div key={idx + 1} className="relative shrink-0 w-16 h-16 rounded-xl overflow-hidden group">
-                                        <img src={img} className="w-full h-full object-cover" alt="" />
+                                        <img src={getImageSrc(img)} className="w-full h-full object-cover" alt="" />
                                         <button 
                                             onClick={() => removeImage(idx + 1)}
                                             className="absolute top-1 right-1 p-1 bg-black/50 text-white rounded-full hover:bg-red-500"
@@ -403,6 +440,7 @@ const CalendarScreen: React.FC = () => {
                                     <input 
                                         type="file" 
                                         accept="image/*" 
+                                        multiple
                                         onChange={handleImageUpload}
                                         className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
                                     />
