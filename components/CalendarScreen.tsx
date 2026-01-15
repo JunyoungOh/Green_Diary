@@ -7,6 +7,7 @@ import { formatDateKey, getFullDateString } from '../utils/dateUtils';
 import { DiaryEntry } from '../types';
 import { saveImageToFilesystem, getImageSrc } from '../utils/imageUtils';
 import ImageViewerModal from './ImageViewerModal';
+import CalendarDay from './CalendarDay';
 
 const CalendarScreen: React.FC = () => {
   const { state, addDiaryEntry, deleteDiaryEntry, isKeyboardOpen, setIsModalOpen: setGlobalModalOpen } = useApp();
@@ -215,39 +216,16 @@ const CalendarScreen: React.FC = () => {
             
             const dKey = formatDateKey(d);
             const entry = state.diaryEntries.find(e => e.date === dKey);
-            const hasEntry = !!entry;
-            const bgImage = entry?.images?.[0];
 
             return (
-              <button 
-                key={i}
-                onClick={() => setSelectedDate(d)}
-                className="h-10 w-full flex flex-col items-center justify-center relative group overflow-hidden rounded-lg m-0.5"
-              >
-                 {/* Background Image for Calendar Cell */}
-                 {bgImage && (
-                    <div 
-                        className="absolute inset-0 bg-cover bg-center opacity-40 transition-opacity"
-                        style={{ backgroundImage: `url(${getImageSrc(bgImage)})` }}
-                    />
-                 )}
-
-                {isSelected ? (
-                   <div className="w-8 h-8 flex items-center justify-center rounded-full bg-primary text-black font-bold shadow-sm shadow-green-200 animate-bounce-in z-10">
-                      {d.getDate()}
-                   </div>
-                ) : (
-                  <div className="relative w-8 h-8 flex items-center justify-center rounded-full hover:bg-gray-50 z-10">
-                    <span className={`text-sm font-medium ${hasEntry ? 'text-text-main font-bold drop-shadow-md' : 'text-gray-700'}`}>
-                        {d.getDate()}
-                    </span>
-                    {hasEntry && !bgImage && (
-                        <div className="absolute bottom-0.5 w-1 h-1 rounded-full bg-primary"></div>
-                    )}
-                  </div>
-                )}
-              </button>
-            )
+              <CalendarDay
+                key={dKey}
+                day={d}
+                isSelected={isSelected}
+                entry={entry}
+                onClick={setSelectedDate}
+              />
+            );
           })}
         </div>
       </div>
