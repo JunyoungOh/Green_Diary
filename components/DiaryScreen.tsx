@@ -7,6 +7,7 @@ import { Haptics, ImpactStyle } from '@capacitor/haptics';
 import { useApp } from '../context/AppContext';
 import { formatDateKey, getDayName, getMonthName } from '../utils/dateUtils';
 import { saveImageToFilesystem, getImageSrc, compressImage, deleteImageFromFilesystem } from '../utils/imageUtils';
+import { createBackupFile } from '../utils/backupUtils';
 import { BackupData } from '../types';
 import ImageViewerModal from './ImageViewerModal';
 
@@ -219,25 +220,16 @@ const DiaryScreen: React.FC = () => {
 
   const handleExport = async () => {
     try {
-      const backup = await exportData();
-      const jsonString = JSON.stringify(backup, null, 2);
-      
       const now = new Date();
       const date = now.toISOString().split('T')[0];
       const time = now.toTimeString().split(' ')[0].replace(/:/g, '');
       const filename = `greenday_backup_${date}_${time}.json`;
       
       if (Capacitor.isNativePlatform()) {
-        // For Capacitor native apps, save to Documents directory
+        // Use optimized streaming backup for native platforms to avoid OOM
         try {
           // First, try to save to Documents directory which is more reliable on newer Android versions
-          const result = await Filesystem.writeFile({
-            path: filename,
-            data: jsonString,
-            directory: Directory.Documents,
-            encoding: Encoding.UTF8,
-            recursive: true,
-          });
+          await createBackupFile(state, Directory.Documents, filename);
           
           setBackupPath(`Documents/${filename}`);
           setShowBackupModal(true);
@@ -245,15 +237,9 @@ const DiaryScreen: React.FC = () => {
           // Fallback to Downloads directory (ExternalStorage) if Documents fails
           console.log('Documents storage failed, trying ExternalStorage/Download:', documentsError);
           try {
-            const result = await Filesystem.writeFile({
-              path: `Download/${filename}`,
-              data: jsonString,
-              directory: Directory.ExternalStorage,
-              encoding: Encoding.UTF8,
-              recursive: true,
-            });
+            const uri = await createBackupFile(state, Directory.ExternalStorage, `Download/${filename}`);
 
-            setBackupPath(result.uri || 'Download/' + filename);
+            setBackupPath(uri || 'Download/' + filename);
             setShowBackupModal(true);
           } catch (externalError) {
             console.error('All backup attempts failed:', externalError);
@@ -262,6 +248,9 @@ const DiaryScreen: React.FC = () => {
         }
       } else {
         // For web browsers, use standard download
+        // Web images are already base64 in state, so exportData is safe
+        const backup = await exportData();
+        const jsonString = JSON.stringify(backup, null, 2);
         const blob = new Blob([jsonString], { type: 'application/json' });
         const url = URL.createObjectURL(blob);
         
