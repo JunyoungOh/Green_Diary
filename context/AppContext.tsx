@@ -48,14 +48,39 @@ const requestNotificationPermission = async (): Promise<boolean> => {
 
 const createNotificationChannel = async () => {
     if (Capacitor.isNativePlatform()) {
-        // Create a channel for high importance notifications (Sound + Vibrate)
+        // Create channels for different alarm types (Sound, Vibrate, Both)
+        // Note: Android Channels are immutable once created, so we use different IDs to apply new settings.
+
+        // 1. Sound Only
         await LocalNotifications.createChannel({
-            id: 'greenday_alert',
-            name: 'GreenDay Alerts',
-            description: 'GreenDay Schedule Alerts',
+            id: 'greenday_channel_sound_v4',
+            name: 'GreenDay Alarms (Sound)',
+            description: 'Alarms with sound only',
             importance: 5, // High
-            visibility: 1, // Public
-            sound: 'default',
+            visibility: 1,
+            sound: 'greenday_alarm',
+            vibration: false,
+        });
+
+        // 2. Vibrate Only
+        await LocalNotifications.createChannel({
+            id: 'greenday_channel_vibrate_v4',
+            name: 'GreenDay Alarms (Vibrate)',
+            description: 'Alarms with vibration only',
+            importance: 5,
+            visibility: 1,
+            sound: undefined,
+            vibration: true,
+        });
+
+        // 3. Both
+        await LocalNotifications.createChannel({
+            id: 'greenday_channel_both_v4',
+            name: 'GreenDay Alarms',
+            description: 'Alarms with sound and vibration',
+            importance: 5,
+            visibility: 1,
+            sound: 'greenday_alarm',
             vibration: true,
         });
     }
@@ -69,13 +94,6 @@ const scheduleNotification = async (event: ScheduleEvent) => {
   
   // Only schedule if future
   if (notificationDate.getTime() <= Date.now()) return;
-
-  const offsetText = event.alarm.offset === 0
-    ? '지금'
-    : `${event.alarm.offset}분 후`; // This text logic might be 'Before X min' actually.
-    // Usually offset means "Alert X mins before".
-    // So message should probably be "Starts in X mins" or similar if offset > 0.
-    // If offset is 60, it alerts 60 mins before.
 
   const bodyText = event.alarm.offset === 0
       ? `${event.title} - 지금 시작합니다.`
@@ -91,13 +109,13 @@ const scheduleNotification = async (event: ScheduleEvent) => {
   const notifId = Math.abs(hash);
 
   if (Capacitor.isNativePlatform()) {
-    // Determine Channel ID based on alarm type
-    // If we want both sound and vibrate, use our custom channel.
-    // The standard plugin behavior uses 'default' usually.
-    // To FORCE vibration/sound, we use the high importance channel.
-
-    // Note: LocalNotifications plugin creates 'default' channel automatically.
-    // We will use 'greenday_alert' for important ones.
+    // Select channel based on alarm type
+    let channelId = 'greenday_channel_sound_v4'; // Default
+    if (event.alarm.type === 'vibrate') {
+        channelId = 'greenday_channel_vibrate_v4';
+    } else if (event.alarm.type === 'both') {
+        channelId = 'greenday_channel_both_v4';
+    }
 
     await LocalNotifications.schedule({
       notifications: [
@@ -106,9 +124,7 @@ const scheduleNotification = async (event: ScheduleEvent) => {
           body: bodyText,
           id: notifId,
           schedule: { at: notificationDate },
-          channelId: 'greenday_alert', // Use our custom channel
-          // Sound is controlled by channel on Android O+, but we can pass sound filename if needed
-          sound: event.alarm.type === 'vibrate' ? undefined : undefined,
+          channelId: channelId,
           extra: { eventId: event.id }
         }
       ]
