@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useState, useEffect, useRef, ReactNode } from 'react';
-import { AppState, DiaryEntry, ScheduleEvent, Note, AppContextType, UserProfile, BackupData } from '../types';
+import { AppState, DiaryEntry, ScheduleEvent, Note, AppContextType, UserProfile, BackupData, Tab } from '../types';
 import { LocalNotifications } from '@capacitor/local-notifications';
 import { Capacitor } from '@capacitor/core';
 import { App as CapacitorApp } from '@capacitor/app';
@@ -173,8 +173,13 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   const [isKeyboardOpen, setIsKeyboardOpen] = useState(false);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isLocked, setIsLocked] = useState(false);
-  const lastActiveTime = useRef<number>(Date.now());
+  const [activeTab, setActiveTab] = useState<Tab>(() => {
+    const saved = localStorage.getItem('activeTab');
+    return (saved as Tab) || Tab.Diary;
+  });
+  const [selectedEventId, setSelectedEventId] = useState<string | null>(null);
 
+  const lastActiveTime = useRef<number>(Date.now());
   const isInitialMount = useRef(true);
 
   // Initialize lock state
@@ -189,6 +194,10 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   useEffect(() => {
     localStorage.setItem('greenDayData', JSON.stringify(state));
   }, [state]);
+
+  useEffect(() => {
+    localStorage.setItem('activeTab', activeTab);
+  }, [activeTab]);
   
   // Setup Notifications & Keyboard Listeners
   useEffect(() => {
@@ -227,10 +236,20 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         }
       });
 
+      // Notification Action Listener (Deep Link)
+      const notificationActionListener = LocalNotifications.addListener('localNotificationActionPerformed', (notification) => {
+        const eventId = notification.notification.extra?.eventId;
+        if (eventId) {
+          setActiveTab(Tab.Schedule);
+          setSelectedEventId(eventId);
+        }
+      });
+
       return () => {
         showListener.then(h => h.remove());
         hideListener.then(h => h.remove());
         appStateListener.then(h => h.remove());
+        notificationActionListener.then(h => h.remove());
       };
     }
   }, [state.userProfile.password]);
@@ -393,7 +412,11 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       unlockApp,
       exportData,
       importData,
-      isLocked: isLocked
+      isLocked: isLocked,
+      activeTab,
+      setActiveTab,
+      selectedEventId,
+      setSelectedEventId
     }}>
       {children}
     </AppContext.Provider>

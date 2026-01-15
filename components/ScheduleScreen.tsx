@@ -5,9 +5,30 @@ import { ScheduleEvent } from '../types';
 import { formatDateKey } from '../utils/dateUtils';
 
 const ScheduleScreen: React.FC = () => {
-  const { state, addScheduleEvent, updateScheduleEvent, toggleScheduleEvent, deleteScheduleEvent, isKeyboardOpen, setIsModalOpen: setGlobalModalOpen } = useApp();
+  const {
+    state,
+    addScheduleEvent,
+    updateScheduleEvent,
+    toggleScheduleEvent,
+    deleteScheduleEvent,
+    isKeyboardOpen,
+    setIsModalOpen: setGlobalModalOpen,
+    selectedEventId,
+    setSelectedEventId
+  } = useApp();
   const [activeView, setActiveView] = useState<'List' | 'Calendar'>('List');
   const [showModal, setShowModal] = useState(false);
+
+  // Handle Deep Link / Selected Event
+  React.useEffect(() => {
+    if (selectedEventId) {
+      const event = state.scheduleEvents.find(e => e.id === selectedEventId);
+      if (event) {
+        handleOpenEdit(event);
+      }
+      setSelectedEventId(null);
+    }
+  }, [selectedEventId, state.scheduleEvents, setSelectedEventId]);
 
   React.useEffect(() => {
     setGlobalModalOpen(showModal);

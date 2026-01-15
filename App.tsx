@@ -12,17 +12,7 @@ import LockScreen from './components/LockScreen';
 import { Tab } from './types';
 
 const App: React.FC = () => {
-  // Initialize from local storage or default to Diary
-  const [activeTab, setActiveTab] = useState<Tab>(() => {
-    const saved = localStorage.getItem('activeTab');
-    return (saved as Tab) || Tab.Diary;
-  });
-
-  const { isKeyboardOpen, isModalOpen, isLocked } = useApp();
-
-  useEffect(() => {
-    localStorage.setItem('activeTab', activeTab);
-  }, [activeTab]);
+  const { isKeyboardOpen, isModalOpen, isLocked, activeTab, setActiveTab } = useApp();
 
   // Back Button Logic
   useEffect(() => {

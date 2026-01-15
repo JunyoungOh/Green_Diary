@@ -76,6 +76,10 @@ export type AppContextType = {
   updateUserProfile: (profile: UserProfile) => void;
   lockApp: () => void;
   unlockApp: () => void;
+  activeTab: Tab;
+  setActiveTab: (tab: Tab) => void;
+  selectedEventId: string | null;
+  setSelectedEventId: (id: string | null) => void;
   exportData: () => BackupData;
   importData: (backup: BackupData) => { success: boolean; message: string };
 };
