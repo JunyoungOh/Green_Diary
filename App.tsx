@@ -8,20 +8,11 @@ import CalendarScreen from './components/CalendarScreen';
 import ScheduleScreen from './components/ScheduleScreen';
 import NotesScreen from './components/NotesScreen';
 import FortuneScreen from './components/FortuneScreen';
+import LockScreen from './components/LockScreen';
 import { Tab } from './types';
 
 const App: React.FC = () => {
-  // Initialize from local storage or default to Diary
-  const [activeTab, setActiveTab] = useState<Tab>(() => {
-    const saved = localStorage.getItem('activeTab');
-    return (saved as Tab) || Tab.Diary;
-  });
-
-  const { isKeyboardOpen, isModalOpen } = useApp();
-
-  useEffect(() => {
-    localStorage.setItem('activeTab', activeTab);
-  }, [activeTab]);
+  const { isKeyboardOpen, isModalOpen, isLocked, activeTab, setActiveTab } = useApp();
 
   // Back Button Logic
   useEffect(() => {
@@ -64,6 +55,7 @@ const App: React.FC = () => {
 
   return (
     <div className="flex flex-col h-full w-full bg-surface relative">
+      {isLocked && <LockScreen />}
       <main className="flex-1 h-full w-full overflow-hidden relative">
         {renderScreen()}
       </main>

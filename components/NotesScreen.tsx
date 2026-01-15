@@ -159,7 +159,7 @@ const NotesScreen: React.FC = () => {
       </main>
 
       {/* FAB */}
-      <div className="absolute bottom-28 right-5 z-30">
+      <div className="absolute bottom-28 right-6 z-30">
         <button 
             onClick={handleOpenNew}
             className="flex items-center justify-center size-14 rounded-full bg-primary text-black shadow-lg shadow-primary/30 hover:bg-[#25cc25] active:scale-95 transition-all duration-200"

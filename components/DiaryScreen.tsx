@@ -5,9 +5,10 @@ import { Capacitor } from '@capacitor/core';
 import { useApp } from '../context/AppContext';
 import { formatDateKey, getDayName, getMonthName } from '../utils/dateUtils';
 import { BackupData } from '../types';
+import ImageViewerModal from './ImageViewerModal';
 
 const DiaryScreen: React.FC = () => {
-  const { getDiaryEntry, addDiaryEntry, state, exportData, importData, isKeyboardOpen } = useApp();
+  const { getDiaryEntry, addDiaryEntry, state, exportData, importData, isKeyboardOpen, updateUserProfile } = useApp();
   const today = new Date();
   const dateKey = formatDateKey(today);
 
@@ -15,9 +16,14 @@ const DiaryScreen: React.FC = () => {
   const [text, setText] = useState('');
   const [images, setImages] = useState<string[]>([]);
   const [isSaved, setIsSaved] = useState(false);
-  const [showBackup, setShowBackup] = useState(false);
+  const [showSettings, setShowSettings] = useState(false);
   const [backupMessage, setBackupMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const [isScrolled, setIsScrolled] = useState(false);
+  const [passwordInput, setPasswordInput] = useState('');
+  const [confirmPasswordInput, setConfirmPasswordInput] = useState('');
+  const [isSettingPassword, setIsSettingPassword] = useState(false);
+  const [viewImage, setViewImage] = useState<string | null>(null);
+
   const fileInputRef = useRef<HTMLInputElement>(null);
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -69,6 +75,24 @@ const DiaryScreen: React.FC = () => {
     });
     setIsSaved(true);
     setTimeout(() => setIsSaved(false), 2000);
+  };
+
+  const handleSetPassword = () => {
+    if (!passwordInput) return;
+    if (passwordInput !== confirmPasswordInput) {
+      showBackupMessage('error', '비밀번호가 일치하지 않습니다.');
+      return;
+    }
+    updateUserProfile({ ...state.userProfile, password: passwordInput });
+    setIsSettingPassword(false);
+    setPasswordInput('');
+    setConfirmPasswordInput('');
+    showBackupMessage('success', '비밀번호가 설정되었습니다.');
+  };
+
+  const handleRemovePassword = () => {
+    updateUserProfile({ ...state.userProfile, password: null });
+    showBackupMessage('success', '비밀번호가 해제되었습니다.');
   };
 
   const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -211,7 +235,7 @@ const DiaryScreen: React.FC = () => {
         {/* Header Row */}
         <header className={`flex items-center justify-between px-6 transition-all duration-300 ${isScrolled ? 'py-3' : 'p-6 pb-2'}`}>
           {/* Compact Date - Visible only when scrolled */}
-          {!showBackup && (
+          {!showSettings && (
             <div className={`absolute left-1/2 -translate-x-1/2 transition-opacity duration-300 ${isScrolled ? 'opacity-100' : 'opacity-0 pointer-events-none'}`}>
               <span className="font-serif text-lg font-medium text-text-main">
                 {getDayName(today)}, {getMonthName(today)} {today.getDate()}
@@ -219,9 +243,9 @@ const DiaryScreen: React.FC = () => {
             </div>
           )}
 
-          {showBackup ? (
+          {showSettings ? (
             <button 
-              onClick={() => setShowBackup(false)}
+              onClick={() => setShowSettings(false)}
               className="flex size-10 items-center justify-center rounded-full hover:bg-black/5 transition-colors text-text-main"
             >
               <span className="material-symbols-rounded text-[28px]">arrow_back</span>
@@ -231,9 +255,9 @@ const DiaryScreen: React.FC = () => {
           )}
           {/* Keyhole button for backup */}
           <button 
-            onClick={() => setShowBackup(!showBackup)}
+            onClick={() => setShowSettings(!showSettings)}
             className={`flex size-10 items-center justify-center rounded-full transition-all duration-300 ${
-              showBackup 
+              showSettings
                 ? 'bg-primary text-black shadow-md' 
                 : 'hover:bg-black/5 text-text-muted hover:text-text-main'
             }`}
@@ -243,7 +267,7 @@ const DiaryScreen: React.FC = () => {
         </header>
 
         {/* Date Section - also sticky */}
-        {!showBackup && (
+        {!showSettings && (
           <div className={`px-6 text-center overflow-hidden transition-all duration-300 ${isScrolled ? 'max-h-0 opacity-0' : 'max-h-[200px] opacity-100 pt-0 pb-2 animate-fade-in'}`}>
             <p className="text-text-muted text-xs font-bold uppercase tracking-widest mb-2">Daily Entry</p>
             <h1 className="font-serif text-[40px] leading-tight font-medium text-text-main tracking-tight">
@@ -276,12 +300,81 @@ const DiaryScreen: React.FC = () => {
         </div>
       )}
 
-      {showBackup ? (
-        /* Backup Screen */
+      {showSettings ? (
+        /* Settings Screen */
         <div className="px-6 space-y-6 pb-8">
           <div className="pt-4 pb-4 text-center">
-            <h1 className="text-2xl font-bold text-gray-800">데이터 백업</h1>
-            <p className="text-gray-500 mt-1">내보내기 및 복원</p>
+            <h1 className="text-2xl font-bold text-gray-800">설정</h1>
+            <p className="text-gray-500 mt-1">보안 및 데이터 관리</p>
+          </div>
+
+          {/* Security Section */}
+          <div className="bg-white rounded-2xl p-5 shadow-sm border border-gray-100">
+            <h2 className="text-lg font-semibold text-gray-800 mb-2 flex items-center gap-2">
+              <span className="material-symbols-rounded text-primary">security</span>
+              보안 설정
+            </h2>
+            <div className="mt-4">
+              {state.userProfile.password ? (
+                <div className="flex items-center justify-between p-3 bg-green-50 rounded-xl border border-green-100">
+                  <div className="flex items-center gap-2">
+                    <span className="material-symbols-rounded text-green-600">lock</span>
+                    <span className="text-sm font-bold text-green-700">비밀번호 설정됨</span>
+                  </div>
+                  <button
+                    onClick={handleRemovePassword}
+                    className="text-xs font-bold text-red-500 hover:text-red-700 underline"
+                  >
+                    해제하기
+                  </button>
+                </div>
+              ) : (
+                <div className="space-y-3">
+                   {!isSettingPassword ? (
+                     <button
+                       onClick={() => setIsSettingPassword(true)}
+                       className="w-full py-3 px-4 bg-gray-50 text-gray-700 rounded-xl font-medium hover:bg-gray-100 transition-all border border-gray-200"
+                     >
+                       비밀번호 설정하기
+                     </button>
+                   ) : (
+                     <div className="bg-gray-50 p-4 rounded-xl space-y-3 animate-fade-in">
+                        <input
+                          type="password"
+                          placeholder="새 비밀번호 (4자리)"
+                          maxLength={4}
+                          value={passwordInput}
+                          onChange={e => setPasswordInput(e.target.value)}
+                          className="w-full p-3 bg-white border border-gray-200 rounded-lg text-sm"
+                        />
+                        <input
+                          type="password"
+                          placeholder="비밀번호 확인"
+                          maxLength={4}
+                          value={confirmPasswordInput}
+                          onChange={e => setConfirmPasswordInput(e.target.value)}
+                          className="w-full p-3 bg-white border border-gray-200 rounded-lg text-sm"
+                        />
+                        <div className="flex gap-2">
+                          <button
+                            onClick={() => setIsSettingPassword(false)}
+                            className="flex-1 py-2 bg-white border border-gray-200 rounded-lg text-xs font-bold text-gray-500"
+                          >
+                            취소
+                          </button>
+                          <button
+                            onClick={handleSetPassword}
+                            disabled={!passwordInput || passwordInput.length < 4}
+                            className="flex-1 py-2 bg-primary text-black rounded-lg text-xs font-bold disabled:opacity-50"
+                          >
+                            확인
+                          </button>
+                        </div>
+                     </div>
+                   )}
+                </div>
+              )}
+            </div>
           </div>
 
           {/* Data Summary Card */}
@@ -406,8 +499,13 @@ const DiaryScreen: React.FC = () => {
             />
           {images.length > 0 ? (
             <div className="w-full aspect-[4/3] rounded-[2rem] overflow-hidden shadow-md relative">
-              <img src={images[0]} alt="Main memory" className="w-full h-full object-cover" />
-              <div className="absolute inset-0 bg-black/20 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
+              <img
+                src={images[0]}
+                alt="Main memory"
+                className="w-full h-full object-cover"
+                onClick={() => setViewImage(images[0])}
+              />
+              <div className="absolute inset-0 bg-black/20 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none">
                 <span className="material-symbols-rounded text-white text-4xl">add_photo_alternate</span>
               </div>
               <button 
@@ -462,7 +560,12 @@ const DiaryScreen: React.FC = () => {
              <div className="flex gap-3 overflow-x-auto no-scrollbar pb-2">
                 {images.slice(1).map((img, idx) => (
                    <div key={idx + 1} className="relative shrink-0 w-24 h-24 rounded-2xl overflow-hidden shadow-sm group">
-                      <img src={img} alt={`Memory ${idx + 2}`} className="w-full h-full object-cover" />
+                      <img
+                        src={img}
+                        alt={`Memory ${idx + 2}`}
+                        className="w-full h-full object-cover"
+                        onClick={() => setViewImage(img)}
+                      />
                       <button 
                         onClick={() => removeImage(idx + 1)}
                         className="absolute top-1 right-1 p-1 bg-black/50 text-white rounded-full opacity-0 group-hover:opacity-100 transition-opacity"
@@ -487,6 +590,13 @@ const DiaryScreen: React.FC = () => {
       </div>
         </>
       )}
+
+      {/* Image Viewer */}
+      <ImageViewerModal
+        isOpen={!!viewImage}
+        onClose={() => setViewImage(null)}
+        imageUrl={viewImage || ''}
+      />
     </div>
   );
 };

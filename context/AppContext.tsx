@@ -1,7 +1,8 @@
 import React, { createContext, useContext, useState, useEffect, useRef, ReactNode } from 'react';
-import { AppState, DiaryEntry, ScheduleEvent, Note, AppContextType, UserProfile, BackupData } from '../types';
+import { AppState, DiaryEntry, ScheduleEvent, Note, AppContextType, UserProfile, BackupData, Tab } from '../types';
 import { LocalNotifications } from '@capacitor/local-notifications';
 import { Capacitor } from '@capacitor/core';
+import { App as CapacitorApp } from '@capacitor/app';
 import { Keyboard } from '@capacitor/keyboard';
 
 const BACKUP_VERSION = '1.0.0';
@@ -171,12 +172,32 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   
   const [isKeyboardOpen, setIsKeyboardOpen] = useState(false);
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [isLocked, setIsLocked] = useState(false);
+  const [activeTab, setActiveTab] = useState<Tab>(() => {
+    const saved = localStorage.getItem('activeTab');
+    return (saved as Tab) || Tab.Diary;
+  });
+  const [selectedEventId, setSelectedEventId] = useState<string | null>(null);
 
+  const lastActiveTime = useRef<number>(Date.now());
   const isInitialMount = useRef(true);
+
+  // Initialize lock state
+  useEffect(() => {
+    if (isInitialMount.current) {
+      if (state.userProfile.password) {
+        setIsLocked(true);
+      }
+    }
+  }, []);
 
   useEffect(() => {
     localStorage.setItem('greenDayData', JSON.stringify(state));
   }, [state]);
+
+  useEffect(() => {
+    localStorage.setItem('activeTab', activeTab);
+  }, [activeTab]);
   
   // Setup Notifications & Keyboard Listeners
   useEffect(() => {
@@ -191,8 +212,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       setupNotifications();
     }
 
-    // Global Keyboard Listeners
-    // We add them here in Context to ensure they persist across route changes if App re-renders
+    // Global Keyboard Listeners & App State Listeners
     if (Capacitor.isNativePlatform()) {
       const showListener = Keyboard.addListener('keyboardWillShow', () => {
         setIsKeyboardOpen(true);
@@ -201,12 +221,38 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         setIsKeyboardOpen(false);
       });
 
+      // App State Listener for Auto-Lock
+      const appStateListener = CapacitorApp.addListener('appStateChange', ({ isActive }) => {
+        if (!isActive) {
+          // App went to background
+          lastActiveTime.current = Date.now();
+        } else {
+          // App came to foreground
+          const timeElapsed = Date.now() - lastActiveTime.current;
+          // 5 minutes = 5 * 60 * 1000 ms
+          if (timeElapsed > 5 * 60 * 1000 && state.userProfile.password) {
+            setIsLocked(true);
+          }
+        }
+      });
+
+      // Notification Action Listener (Deep Link)
+      const notificationActionListener = LocalNotifications.addListener('localNotificationActionPerformed', (notification) => {
+        const eventId = notification.notification.extra?.eventId;
+        if (eventId) {
+          setActiveTab(Tab.Schedule);
+          setSelectedEventId(eventId);
+        }
+      });
+
       return () => {
         showListener.then(h => h.remove());
         hideListener.then(h => h.remove());
+        appStateListener.then(h => h.remove());
+        notificationActionListener.then(h => h.remove());
       };
     }
-  }, []);
+  }, [state.userProfile.password]);
 
   const addDiaryEntry = (entry: DiaryEntry) => {
     setState(prev => {
@@ -298,6 +344,17 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     setState(prev => ({ ...prev, userProfile: profile }));
   };
 
+  const lockApp = () => {
+    if (state.userProfile.password) {
+      setIsLocked(true);
+    }
+  };
+
+  const unlockApp = () => {
+    setIsLocked(false);
+    lastActiveTime.current = Date.now();
+  };
+
   const exportData = (): BackupData => {
     return {
       version: BACKUP_VERSION,
@@ -351,8 +408,15 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       deleteNote,
       togglePinNote,
       updateUserProfile,
+      lockApp,
+      unlockApp,
       exportData,
-      importData
+      importData,
+      isLocked: isLocked,
+      activeTab,
+      setActiveTab,
+      selectedEventId,
+      setSelectedEventId
     }}>
       {children}
     </AppContext.Provider>

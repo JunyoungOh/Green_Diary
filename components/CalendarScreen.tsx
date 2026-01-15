@@ -3,6 +3,7 @@ import { App as CapacitorApp } from '@capacitor/app';
 import { useApp } from '../context/AppContext';
 import { formatDateKey, getFullDateString } from '../utils/dateUtils';
 import { DiaryEntry } from '../types';
+import ImageViewerModal from './ImageViewerModal';
 
 const CalendarScreen: React.FC = () => {
   const { state, addDiaryEntry, deleteDiaryEntry, isKeyboardOpen, setIsModalOpen: setGlobalModalOpen } = useApp();
@@ -11,6 +12,7 @@ const CalendarScreen: React.FC = () => {
   
   // Modal State
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [viewImage, setViewImage] = useState<string | null>(null);
 
   useEffect(() => {
     setGlobalModalOpen(isModalOpen);
@@ -124,7 +126,7 @@ const CalendarScreen: React.FC = () => {
   return (
     <div className="flex flex-col h-full bg-surface pb-nav-safe overflow-y-auto no-scrollbar relative">
       {/* Header */}
-      <div className="px-4 pt-6 pb-2 bg-white sticky top-0 z-10 shadow-sm transition-all">
+      <div className="px-4 pt-6 pb-2 bg-white z-10 shadow-sm transition-all">
         <div className="flex items-center justify-between mb-6 px-2">
           <button onClick={() => changeMonth(-1)} className="p-2 rounded-full hover:bg-gray-100 transition-colors">
             <span className="material-symbols-rounded text-2xl text-text-main">chevron_left</span>
@@ -247,6 +249,7 @@ const CalendarScreen: React.FC = () => {
                                 src={selectedEntry.images[0]} 
                                 alt="Daily" 
                                 className="w-full h-full object-cover transform transition-transform duration-700 group-hover:scale-105"
+                                onClick={(e) => { e.stopPropagation(); setViewImage(selectedEntry.images[0]); }}
                             />
                             {selectedEntry.images.length > 1 && (
                                 <div className="absolute bottom-3 right-3 bg-black/60 text-white text-xs font-bold px-3 py-1 rounded-full">
@@ -265,7 +268,12 @@ const CalendarScreen: React.FC = () => {
                         <div className="flex gap-3 overflow-x-auto no-scrollbar pb-2">
                             {selectedEntry.images.slice(1).map((img, idx) => (
                                 <div key={idx} className="shrink-0 w-20 h-20 rounded-2xl overflow-hidden shadow-sm">
-                                    <img src={img} className="w-full h-full object-cover" alt="" />
+                                    <img
+                                        src={img}
+                                        className="w-full h-full object-cover"
+                                        alt=""
+                                        onClick={(e) => { e.stopPropagation(); setViewImage(img); }}
+                                    />
                                 </div>
                             ))}
                         </div>
@@ -300,6 +308,13 @@ const CalendarScreen: React.FC = () => {
             )}
         </div>
       )}
+
+      {/* Image Viewer */}
+      <ImageViewerModal
+        isOpen={!!viewImage}
+        onClose={() => setViewImage(null)}
+        imageUrl={viewImage || ''}
+      />
 
       {/* Diary Editor Modal */}
       {isModalOpen && (
