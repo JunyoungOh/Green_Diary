@@ -42,6 +42,8 @@ export interface UserProfile {
   birthDate: string; // YYYY-MM-DD
   language: 'en' | 'ko';
   password?: string | null;
+  compressImages?: boolean;
+  theme?: 'green' | 'mono' | 'pink';
 }
 
 export interface AppState {
