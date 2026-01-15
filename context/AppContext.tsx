@@ -198,6 +198,47 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   useEffect(() => {
     localStorage.setItem('activeTab', activeTab);
   }, [activeTab]);
+
+  // Theme Logic
+  useEffect(() => {
+    const themes = {
+      green: {
+        '--color-primary': '#2bee2b',
+        '--color-primary-dark': '#22aa22',
+        '--color-surface': '#f8fcf8',
+        '--color-surface-dark': '#102210',
+        '--color-text-main': '#0d1b0d',
+        '--color-text-muted': '#4c9a4c',
+        '--shadow-glow': '0 0 15px rgba(43, 238, 43, 0.3)',
+      },
+      mono: {
+        '--color-primary': '#ffffff',
+        '--color-primary-dark': '#cccccc',
+        '--color-surface': '#000000',
+        '--color-surface-dark': '#111111',
+        '--color-text-main': '#ffffff',
+        '--color-text-muted': '#888888',
+        '--shadow-glow': '0 0 15px rgba(255, 255, 255, 0.3)',
+      },
+      pink: {
+        '--color-primary': '#fbbf24', // Amber/Yellow
+        '--color-primary-dark': '#f59e0b',
+        '--color-surface': '#fff1f2', // Light Pink
+        '--color-surface-dark': '#881337', // Dark Pink
+        '--color-text-main': '#881337',
+        '--color-text-muted': '#db2777',
+        '--shadow-glow': '0 0 15px rgba(251, 191, 36, 0.3)',
+      }
+    };
+
+    const currentTheme = state.userProfile.theme || 'green';
+    const themeVars = themes[currentTheme] || themes['green'];
+
+    const root = document.documentElement;
+    Object.entries(themeVars).forEach(([key, value]) => {
+      root.style.setProperty(key, value);
+    });
+  }, [state.userProfile.theme]);
   
   // Setup Notifications & Keyboard Listeners
   useEffect(() => {

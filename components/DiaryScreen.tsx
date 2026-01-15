@@ -2,15 +2,16 @@ import React, { useState, useEffect, useRef } from 'react';
 import { Filesystem, Directory, Encoding } from '@capacitor/filesystem';
 import { Keyboard } from '@capacitor/keyboard';
 import { Capacitor } from '@capacitor/core';
+import { App as CapacitorApp } from '@capacitor/app';
 import { Haptics, ImpactStyle } from '@capacitor/haptics';
 import { useApp } from '../context/AppContext';
 import { formatDateKey, getDayName, getMonthName } from '../utils/dateUtils';
-import { saveImageToFilesystem, getImageSrc } from '../utils/imageUtils';
+import { saveImageToFilesystem, getImageSrc, compressImage } from '../utils/imageUtils';
 import { BackupData } from '../types';
 import ImageViewerModal from './ImageViewerModal';
 
 const DiaryScreen: React.FC = () => {
-  const { getDiaryEntry, addDiaryEntry, state, exportData, importData, isKeyboardOpen, updateUserProfile } = useApp();
+  const { getDiaryEntry, addDiaryEntry, state, exportData, importData, isKeyboardOpen, updateUserProfile, setIsModalOpen } = useApp();
   const today = new Date();
   const dateKey = formatDateKey(today);
 
@@ -20,6 +21,8 @@ const DiaryScreen: React.FC = () => {
   const [isSaved, setIsSaved] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
   const [backupMessage, setBackupMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  const [showBackupModal, setShowBackupModal] = useState(false);
+  const [backupPath, setBackupPath] = useState('');
   const [isScrolled, setIsScrolled] = useState(false);
   const [passwordInput, setPasswordInput] = useState('');
   const [confirmPasswordInput, setConfirmPasswordInput] = useState('');
@@ -49,6 +52,27 @@ const DiaryScreen: React.FC = () => {
       };
     }
   }, []);
+
+  // Back button handler for Settings
+  useEffect(() => {
+    if (showSettings) {
+      setIsModalOpen(true);
+      let backListener: Promise<any>;
+
+      if (Capacitor.isNativePlatform()) {
+        backListener = CapacitorApp.addListener('backButton', () => {
+          setShowSettings(false);
+        });
+      }
+
+      return () => {
+        if (backListener) {
+          backListener.then(h => h.remove());
+        }
+        setIsModalOpen(false);
+      };
+    }
+  }, [showSettings, setIsModalOpen]);
 
   const handleScroll = () => {
     if (scrollContainerRef.current) {
@@ -120,7 +144,7 @@ const DiaryScreen: React.FC = () => {
         const file = files[i];
         try {
           // Read file as Base64 first
-          const base64 = await new Promise<string>((resolve, reject) => {
+          let base64 = await new Promise<string>((resolve, reject) => {
             const reader = new FileReader();
             reader.onloadend = () => {
                if (reader.result) resolve(reader.result as string);
@@ -129,6 +153,11 @@ const DiaryScreen: React.FC = () => {
             reader.onerror = reject;
             reader.readAsDataURL(file);
           });
+
+          // Compress if enabled
+          if (state.userProfile.compressImages) {
+             base64 = await compressImage(base64);
+          }
 
           // Save to filesystem and get URI
           const savedUri = await saveImageToFilesystem(base64);
@@ -203,7 +232,8 @@ const DiaryScreen: React.FC = () => {
             encoding: Encoding.UTF8,
           });
           
-          showBackupMessage('success', `백업 완료! 저장 위치: ${result.uri || 'Download/' + filename}`);
+          setBackupPath(result.uri || 'Download/' + filename);
+          setShowBackupModal(true);
         } catch (externalError) {
           // Fallback to Documents directory if ExternalStorage fails
           console.log('External storage failed, trying Documents:', externalError);
@@ -214,7 +244,8 @@ const DiaryScreen: React.FC = () => {
             encoding: Encoding.UTF8,
           });
           
-          showBackupMessage('success', `백업 완료! 저장 위치: 문서/${filename}`);
+          setBackupPath(`문서/${filename}`);
+          setShowBackupModal(true);
         }
       } else {
         // For web browsers, use standard download
@@ -229,7 +260,8 @@ const DiaryScreen: React.FC = () => {
         document.body.removeChild(link);
         URL.revokeObjectURL(url);
         
-        showBackupMessage('success', '백업 파일이 다운로드되었습니다.');
+        setBackupPath('다운로드 폴더');
+        setShowBackupModal(true);
       }
     } catch (error) {
       console.error('Export error:', error);
@@ -352,6 +384,28 @@ const DiaryScreen: React.FC = () => {
         </div>
       )}
 
+      {/* Backup Success Modal */}
+      {showBackupModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-6 animate-fade-in" onClick={() => setShowBackupModal(false)}>
+          <div className="bg-white rounded-2xl p-6 w-full max-w-sm shadow-xl text-center" onClick={e => e.stopPropagation()}>
+             <div className="w-16 h-16 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-4">
+               <span className="material-symbols-rounded text-green-600 text-3xl">check_circle</span>
+             </div>
+             <h3 className="text-lg font-bold text-gray-800 mb-2">백업 파일 생성 성공!</h3>
+             <p className="text-sm text-gray-500 mb-4 break-all bg-gray-50 p-3 rounded-lg border border-gray-100 text-left">
+               <span className="block text-xs text-gray-400 mb-1">저장 경로:</span>
+               {backupPath}
+             </p>
+             <button
+               onClick={() => setShowBackupModal(false)}
+               className="w-full py-3 bg-primary text-black rounded-xl font-bold hover:bg-green-400 transition-colors"
+             >
+               확인
+             </button>
+          </div>
+        </div>
+      )}
+
       {showSettings ? (
         /* Settings Screen */
         <div className="px-6 space-y-6 pb-8">
@@ -429,6 +483,67 @@ const DiaryScreen: React.FC = () => {
             </div>
           </div>
 
+          {/* Theme Settings */}
+          <div className="bg-white rounded-2xl p-5 shadow-sm border border-gray-100">
+             <h2 className="text-lg font-semibold text-gray-800 mb-4 flex items-center gap-2">
+               <span className="material-symbols-rounded text-primary">palette</span>
+               컬러 테마
+             </h2>
+             <div className="grid grid-cols-3 gap-3">
+               {[
+                 { id: 'green', name: '그린데이', color: '#2bee2b' },
+                 { id: 'mono', name: '모노톤', color: '#000000' },
+                 { id: 'pink', name: '핑크', color: '#fbbf24' }
+               ].map(theme => (
+                 <button
+                   key={theme.id}
+                   onClick={() => updateUserProfile({ ...state.userProfile, theme: theme.id as any })}
+                   className={`flex flex-col items-center gap-2 p-3 rounded-xl border transition-all ${
+                     (state.userProfile.theme || 'green') === theme.id
+                       ? 'bg-gray-50 border-primary ring-1 ring-primary'
+                       : 'bg-white border-gray-100 hover:bg-gray-50'
+                   }`}
+                 >
+                   <div
+                      className="w-8 h-8 rounded-full shadow-sm border border-gray-100"
+                      style={{ backgroundColor: theme.color }}
+                   ></div>
+                   <span className={`text-xs font-bold ${(state.userProfile.theme || 'green') === theme.id ? 'text-gray-900' : 'text-gray-500'}`}>
+                     {theme.name}
+                   </span>
+                 </button>
+               ))}
+             </div>
+          </div>
+
+          {/* Image Compression Settings */}
+          <div className="bg-white rounded-2xl p-5 shadow-sm border border-gray-100">
+            <h2 className="text-lg font-semibold text-gray-800 mb-4 flex items-center gap-2">
+              <span className="material-symbols-rounded text-primary">image</span>
+              이미지 설정
+            </h2>
+            <div className="flex items-center justify-between p-3 bg-gray-50 rounded-xl">
+               <div className="flex items-center gap-2">
+                 <div className="p-2 bg-white rounded-lg shadow-sm">
+                   <span className="material-symbols-rounded text-gray-600">compress</span>
+                 </div>
+                 <div>
+                   <p className="font-bold text-gray-800 text-sm">이미지 자동 압축</p>
+                   <p className="text-xs text-gray-500">저장 용량을 절약합니다</p>
+                 </div>
+               </div>
+               <label className="relative inline-flex items-center cursor-pointer">
+                 <input
+                    type="checkbox"
+                    className="sr-only peer"
+                    checked={state.userProfile.compressImages || false}
+                    onChange={(e) => updateUserProfile({ ...state.userProfile, compressImages: e.target.checked })}
+                 />
+                 <div className="w-11 h-6 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full rtl:peer-checked:after:-translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary"></div>
+               </label>
+            </div>
+          </div>
+
           {/* Data Summary Card */}
           <div className="bg-white rounded-2xl p-5 shadow-sm border border-gray-100">
             <h2 className="text-lg font-semibold text-gray-800 mb-4 flex items-center gap-2">
@@ -465,7 +580,7 @@ const DiaryScreen: React.FC = () => {
               className="w-full py-3 px-4 bg-primary text-black rounded-xl font-medium hover:bg-green-400 active:scale-[0.98] transition-all flex items-center justify-center gap-2"
             >
               <span className="material-symbols-rounded">download</span>
-              백업 파일 다운로드
+              백업 파일 내보내기
             </button>
           </div>
 
@@ -586,7 +701,7 @@ const DiaryScreen: React.FC = () => {
       {/* Text Area */}
       <div className="px-6 flex-1 flex flex-col scroll-mt-[80px]" ref={textareaRef}>
         <div className="flex items-center justify-between mb-4">
-          <h2 className="text-lg font-bold text-text-main">Daily Diary</h2>
+          <h2 className="text-lg font-bold text-text-main">Daily Entry</h2>
         </div>
         <div className="relative rounded-[2rem] bg-white shadow-soft p-1 transition-shadow hover:shadow-md h-[250px] mb-4 overflow-hidden">
           <textarea
@@ -640,7 +755,7 @@ const DiaryScreen: React.FC = () => {
                       {!isMain && (
                         <button
                           onClick={(e) => { e.stopPropagation(); setMainImage(idx); }}
-                          className="absolute bottom-1 right-1 p-1 bg-black/50 text-white rounded-full opacity-0 group-hover:opacity-100 transition-opacity z-20 hover:bg-yellow-400 hover:text-white"
+                          className="absolute bottom-1 right-1 p-1 bg-black/50 text-white rounded-full transition-opacity z-20 hover:bg-yellow-400 hover:text-white"
                         >
                            <span className="material-symbols-rounded text-sm">star</span>
                         </button>

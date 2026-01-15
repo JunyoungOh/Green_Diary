@@ -54,3 +54,52 @@ export const getImageSrc = (pathOrBase64: string): string => {
   // Fallback for web (though web shouldn't have file paths usually with this logic)
   return pathOrBase64;
 };
+
+/**
+ * Compresses a base64 image using HTML Canvas.
+ * @param base64 The original base64 string
+ * @param quality Quality from 0 to 1 (default 0.7)
+ * @param maxWidth Max width of the image (default 1280)
+ */
+export const compressImage = async (base64: string, quality = 0.7, maxWidth = 1280): Promise<string> => {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.src = base64;
+    img.onload = () => {
+      let width = img.width;
+      let height = img.height;
+
+      if (width > maxWidth) {
+        height = Math.round((height * maxWidth) / width);
+        width = maxWidth;
+      }
+
+      const canvas = document.createElement('canvas');
+      canvas.width = width;
+      canvas.height = height;
+
+      const ctx = canvas.getContext('2d');
+      if (!ctx) {
+        resolve(base64); // Fail gracefully
+        return;
+      }
+
+      ctx.drawImage(img, 0, 0, width, height);
+
+      // Determine format from base64 string or default to jpeg
+      let mimeType = 'image/jpeg';
+      if (base64.startsWith('data:image/png')) {
+        mimeType = 'image/png';
+      } else if (base64.startsWith('data:image/webp')) {
+        mimeType = 'image/webp';
+      }
+
+      // If PNG, quality argument might not work in all browsers but we pass it anyway
+      resolve(canvas.toDataURL(mimeType, quality));
+    };
+    img.onerror = (e) => {
+      console.error('Image compression error:', e);
+      resolve(base64); // Return original on error
+    };
+  });
+};

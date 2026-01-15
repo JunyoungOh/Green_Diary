@@ -25,22 +25,32 @@
               serif: ['"Playfair Display"', 'serif'],
             },
             colors: {
-              primary: '#2bee2b', // The neon green from screenshots
-              'primary-dark': '#22aa22',
-              surface: '#f8fcf8', // Very light mint/white background
-              'surface-dark': '#102210', // Dark forest green background
-              'text-main': '#0d1b0d',
-              'text-muted': '#4c9a4c',
+              primary: 'var(--color-primary)',
+              'primary-dark': 'var(--color-primary-dark)',
+              surface: 'var(--color-surface)',
+              'surface-dark': 'var(--color-surface-dark)',
+              'text-main': 'var(--color-text-main)',
+              'text-muted': 'var(--color-text-muted)',
             },
             boxShadow: {
               'soft': '0 10px 40px -10px rgba(0,0,0,0.05)',
-              'glow': '0 0 15px rgba(43, 238, 43, 0.3)',
+              'glow': 'var(--shadow-glow)',
             }
           },
         },
       }
     </script>
     <style>
+      :root {
+        --color-primary: #2bee2b;
+        --color-primary-dark: #22aa22;
+        --color-surface: #f8fcf8;
+        --color-surface-dark: #102210;
+        --color-text-main: #0d1b0d;
+        --color-text-muted: #4c9a4c;
+        --shadow-glow: 0 0 15px rgba(43, 238, 43, 0.3);
+      }
+
       /* Hide scrollbar for Chrome, Safari and Opera */
       .no-scrollbar::-webkit-scrollbar {
           display: none;
