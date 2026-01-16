@@ -13,6 +13,7 @@ import { createBackupFile, restoreBackupFile } from '../utils/backupUtils';
 import { BackupData } from '../types';
 import ImageViewerModal from './ImageViewerModal';
 import BackupLoadingModal from './BackupLoadingModal';
+import LicenseModal from './LicenseModal';
 
 const DiaryScreen: React.FC = () => {
   const { getDiaryEntry, addDiaryEntry, state, exportData, importData, isKeyboardOpen, updateUserProfile, setIsModalOpen } = useApp();
@@ -38,6 +39,7 @@ const DiaryScreen: React.FC = () => {
   const [showImageSourceModal, setShowImageSourceModal] = useState(false);
   const [isBackingUp, setIsBackingUp] = useState(false);
   const [backupProgress, setBackupProgress] = useState(0);
+  const [showLicenseModal, setShowLicenseModal] = useState(false);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const scrollContainerRef = useRef<HTMLDivElement>(null);
@@ -832,14 +834,21 @@ const DiaryScreen: React.FC = () => {
             </button>
           </div>
 
-          {/* App Info */}
+          {/* App Info & Licenses */}
           <div className="bg-surface rounded-2xl p-5">
             <div className="text-center text-gray-400 text-sm">
               <div className="flex items-center justify-center gap-2 mb-2">
                 <span className="text-2xl">🌿</span>
                 <span className="font-semibold text-text-muted">GreenDay Diary</span>
               </div>
-              <p>버전 1.0.0</p>
+              <p className="mb-4">버전 1.0.0</p>
+
+              <button
+                onClick={() => setShowLicenseModal(true)}
+                className="text-xs text-text-muted underline hover:text-text-main transition-colors"
+              >
+                오픈소스 라이선스
+              </button>
             </div>
           </div>
         </div>
@@ -1042,6 +1051,12 @@ const DiaryScreen: React.FC = () => {
 
       {/* Backup Loading Modal */}
       {isBackingUp && <BackupLoadingModal progress={backupProgress} />}
+
+      {/* License Modal */}
+      <LicenseModal
+        isOpen={showLicenseModal}
+        onClose={() => setShowLicenseModal(false)}
+      />
     </div>
   );
 };
