@@ -1,12 +1,37 @@
 import React, { useState, useEffect } from 'react';
 import { Capacitor } from '@capacitor/core';
 import { Haptics, ImpactStyle } from '@capacitor/haptics';
+import { NativeBiometric } from '@capgo/capacitor-native-biometric';
 import { useApp } from '../context/AppContext';
 
 const LockScreen: React.FC = () => {
   const { state, unlockApp } = useApp();
   const [input, setInput] = useState('');
   const [error, setError] = useState(false);
+  const [showHint, setShowHint] = useState(false);
+
+  // Trigger biometric on mount if enabled
+  useEffect(() => {
+    const triggerBiometric = async () => {
+      if (state.userProfile.biometricEnabled && Capacitor.isNativePlatform()) {
+        try {
+          const result = await NativeBiometric.verifyIdentity({
+            reason: '앱 잠금 해제',
+            title: 'GreenDay 잠금 해제',
+            subtitle: '지문 또는 Face ID를 사용하세요',
+            description: '생체 인식을 사용하여 잠금을 해제합니다'
+          });
+
+          if (result.success) {
+             unlockApp();
+          }
+        } catch (e) {
+          console.error('Biometric verification failed', e);
+        }
+      }
+    };
+    triggerBiometric();
+  }, [state.userProfile.biometricEnabled, unlockApp]);
 
   const handleNumberClick = async (num: string) => {
     if (Capacitor.isNativePlatform()) {
@@ -34,8 +59,10 @@ const LockScreen: React.FC = () => {
       unlockApp();
       setInput('');
       setError(false);
+      setShowHint(false);
     } else {
       setError(true);
+      setShowHint(true);
       setTimeout(() => {
         setInput('');
         setError(false);
@@ -52,6 +79,12 @@ const LockScreen: React.FC = () => {
         <h2 className="text-2xl font-bold text-text-main mb-2">App Locked</h2>
         <p className="text-text-muted">Enter your passcode</p>
       </div>
+
+      {showHint && state.userProfile.passwordHint && (
+        <div className="mb-6 px-4 py-2 bg-red-50 text-red-500 rounded-lg text-sm animate-shake">
+          Hint: {state.userProfile.passwordHint}
+        </div>
+      )}
 
       <div className="flex gap-4 mb-12">
         {[0, 1, 2, 3].map(i => (
@@ -92,6 +125,26 @@ const LockScreen: React.FC = () => {
           <span className="material-symbols-rounded text-2xl">backspace</span>
         </button>
       </div>
+
+      {state.userProfile.biometricEnabled && Capacitor.isNativePlatform() && (
+        <button
+          onClick={() => {
+             // Retry biometric
+             NativeBiometric.verifyIdentity({
+                reason: '앱 잠금 해제',
+                title: 'GreenDay 잠금 해제',
+                subtitle: '지문 또는 Face ID를 사용하세요',
+                description: '생체 인식을 사용하여 잠금을 해제합니다'
+             }).then(result => {
+                if(result.success) unlockApp();
+             }).catch(() => {});
+          }}
+          className="mt-8 flex items-center gap-2 text-primary-dark font-bold text-sm bg-primary/10 px-4 py-2 rounded-full hover:bg-primary/20 transition-colors"
+        >
+          <span className="material-symbols-rounded">fingerprint</span>
+          생체 인식 사용
+        </button>
+      )}
     </div>
   );
 };

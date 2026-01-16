@@ -5,8 +5,9 @@ import { Haptics, ImpactStyle } from '@capacitor/haptics';
 import { useApp } from '../context/AppContext';
 import { formatDateKey, getFullDateString } from '../utils/dateUtils';
 import { DiaryEntry } from '../types';
-import { saveImageToFilesystem, getImageSrc } from '../utils/imageUtils';
+import { saveImageToFilesystem, getImageSrc, createThumbnail, takePhoto, pickImages, compressImage } from '../utils/imageUtils';
 import ImageViewerModal from './ImageViewerModal';
+import CalendarDay from './CalendarDay';
 
 const CalendarScreen: React.FC = () => {
   const { state, addDiaryEntry, deleteDiaryEntry, isKeyboardOpen, setIsModalOpen: setGlobalModalOpen } = useApp();
@@ -16,6 +17,7 @@ const CalendarScreen: React.FC = () => {
   // Modal State
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [viewImage, setViewImage] = useState<string | null>(null);
+  const [showImageSourceModal, setShowImageSourceModal] = useState(false);
 
   useEffect(() => {
     setGlobalModalOpen(isModalOpen);
@@ -85,12 +87,20 @@ const CalendarScreen: React.FC = () => {
       await Haptics.impact({ style: ImpactStyle.Medium });
     }
     const key = formatDateKey(selectedDate);
+
+    // Generate thumbnail for the first image if it exists
+    let thumbnail: string | undefined = undefined;
+    if (editImages.length > 0) {
+      thumbnail = await createThumbnail(editImages[0]);
+    }
+
     addDiaryEntry({
       id: key,
       date: key,
       mood: editMood,
       content: editText,
-      images: editImages
+      images: editImages,
+      thumbnail
     });
     setIsModalOpen(false);
   };
@@ -107,38 +117,91 @@ const CalendarScreen: React.FC = () => {
   const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files;
     if (files && files.length > 0) {
-      if (Capacitor.isNativePlatform()) {
-        await Haptics.impact({ style: ImpactStyle.Light });
-      }
+      processAndAddImages(files);
+    }
+  };
 
-      const newImages: string[] = [];
+  const processAndAddImages = async (filesOrBase64: FileList | string[]) => {
+    if (Capacitor.isNativePlatform()) {
+      await Haptics.impact({ style: ImpactStyle.Light });
+    }
 
-      // Process all selected files
-      for (let i = 0; i < files.length; i++) {
-        const file = files[i];
-        try {
-          // Read file as Base64 first
-          const base64 = await new Promise<string>((resolve, reject) => {
-            const reader = new FileReader();
-            reader.onloadend = () => {
-               if (reader.result) resolve(reader.result as string);
-               else reject('Failed to read file');
-            };
-            reader.onerror = reject;
-            reader.readAsDataURL(file);
-          });
+    const newImages: string[] = [];
 
-          // Save to filesystem and get URI
-          const savedUri = await saveImageToFilesystem(base64);
-          newImages.push(savedUri);
-        } catch (error) {
-          console.error('Error processing image:', error);
+    // Check if input is FileList (from Web input) or string[] (from Camera/Gallery)
+    if (filesOrBase64 instanceof FileList) {
+        for (let i = 0; i < filesOrBase64.length; i++) {
+            const file = filesOrBase64[i];
+            try {
+                let base64 = await new Promise<string>((resolve, reject) => {
+                    const reader = new FileReader();
+                    reader.onloadend = () => {
+                        if (reader.result) resolve(reader.result as string);
+                        else reject('Failed to read file');
+                    };
+                    reader.onerror = reject;
+                    reader.readAsDataURL(file);
+                });
+
+                if (state.userProfile.compressImages) {
+                    base64 = await compressImage(base64);
+                }
+                const savedUri = await saveImageToFilesystem(base64);
+                newImages.push(savedUri);
+            } catch (error) {
+                console.error('Error processing image:', error);
+            }
         }
-      }
+    } else {
+        // Handle array of base64 strings (from Camera/Gallery plugin)
+        for (let base64 of filesOrBase64) {
+            try {
+                if (state.userProfile.compressImages) {
+                    base64 = await compressImage(base64);
+                }
+                const savedUri = await saveImageToFilesystem(base64);
+                newImages.push(savedUri);
+            } catch (error) {
+                console.error('Error processing image:', error);
+            }
+        }
+    }
 
-      if (newImages.length > 0) {
+    if (newImages.length > 0) {
         setEditImages(prev => [...prev, ...newImages]);
-      }
+    }
+  };
+
+  const handleCameraCapture = async () => {
+    setShowImageSourceModal(false);
+    const result = await takePhoto();
+    if (result) {
+        await processAndAddImages([result]);
+    }
+  };
+
+  const handleGalleryPick = async () => {
+    setShowImageSourceModal(false);
+    const results = await pickImages();
+    if (results.length > 0) {
+        await processAndAddImages(results);
+    }
+  };
+
+  const openImagePicker = () => {
+    if (Capacitor.isNativePlatform()) {
+        setShowImageSourceModal(true);
+    } else {
+        // Fallback for web
+        const input = document.createElement('input');
+        input.type = 'file';
+        input.accept = 'image/*';
+        input.multiple = true;
+        input.onchange = (e) => {
+            const files = (e.target as HTMLInputElement).files;
+            if (files) processAndAddImages(files);
+        };
+        input.click();
     }
   };
 
@@ -167,9 +230,13 @@ const CalendarScreen: React.FC = () => {
     const [selected] = newImages.splice(index, 1);
     newImages.unshift(selected);
 
+    // Generate new thumbnail for the new main image
+    const thumbnail = await createThumbnail(selected);
+
     addDiaryEntry({
         ...entry,
-        images: newImages
+        images: newImages,
+        thumbnail
     });
   };
 
@@ -215,39 +282,16 @@ const CalendarScreen: React.FC = () => {
             
             const dKey = formatDateKey(d);
             const entry = state.diaryEntries.find(e => e.date === dKey);
-            const hasEntry = !!entry;
-            const bgImage = entry?.images?.[0];
 
             return (
-              <button 
-                key={i}
-                onClick={() => setSelectedDate(d)}
-                className="h-10 w-full flex flex-col items-center justify-center relative group overflow-hidden rounded-lg m-0.5"
-              >
-                 {/* Background Image for Calendar Cell */}
-                 {bgImage && (
-                    <div 
-                        className="absolute inset-0 bg-cover bg-center opacity-40 transition-opacity"
-                        style={{ backgroundImage: `url(${getImageSrc(bgImage)})` }}
-                    />
-                 )}
-
-                {isSelected ? (
-                   <div className="w-8 h-8 flex items-center justify-center rounded-full bg-primary text-black font-bold shadow-sm shadow-green-200 animate-bounce-in z-10">
-                      {d.getDate()}
-                   </div>
-                ) : (
-                  <div className="relative w-8 h-8 flex items-center justify-center rounded-full hover:bg-gray-50 z-10">
-                    <span className={`text-sm font-medium ${hasEntry ? 'text-text-main font-bold drop-shadow-md' : 'text-gray-700'}`}>
-                        {d.getDate()}
-                    </span>
-                    {hasEntry && !bgImage && (
-                        <div className="absolute bottom-0.5 w-1 h-1 rounded-full bg-primary"></div>
-                    )}
-                  </div>
-                )}
-              </button>
-            )
+              <CalendarDay
+                key={dKey}
+                day={d}
+                isSelected={isSelected}
+                entry={entry}
+                onClick={setSelectedDate}
+              />
+            );
           })}
         </div>
       </div>
@@ -378,6 +422,37 @@ const CalendarScreen: React.FC = () => {
         </div>
       )}
 
+      {/* Image Source Modal */}
+      {showImageSourceModal && (
+        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 animate-fade-in" onClick={() => setShowImageSourceModal(false)}>
+            <div className="bg-white w-full max-w-sm sm:rounded-2xl rounded-t-2xl p-6 shadow-xl animate-slide-up" onClick={e => e.stopPropagation()}>
+                <h3 className="text-lg font-bold text-text-main mb-4 text-center">Add Photo</h3>
+                <div className="flex flex-col gap-3">
+                    <button
+                        onClick={handleCameraCapture}
+                        className="flex items-center justify-center gap-3 p-4 bg-surface rounded-xl border border-gray-100 hover:bg-gray-50 active:bg-gray-100 transition-colors"
+                    >
+                        <span className="material-symbols-rounded text-primary-dark">photo_camera</span>
+                        <span className="font-bold text-text-main">Take Photo</span>
+                    </button>
+                    <button
+                        onClick={handleGalleryPick}
+                        className="flex items-center justify-center gap-3 p-4 bg-surface rounded-xl border border-gray-100 hover:bg-gray-50 active:bg-gray-100 transition-colors"
+                    >
+                        <span className="material-symbols-rounded text-blue-500">photo_library</span>
+                        <span className="font-bold text-text-main">Choose from Gallery</span>
+                    </button>
+                </div>
+                <button
+                    onClick={() => setShowImageSourceModal(false)}
+                    className="w-full mt-4 py-3 text-gray-400 font-bold text-sm hover:text-gray-600"
+                >
+                    Cancel
+                </button>
+            </div>
+        </div>
+      )}
+
       {/* Image Viewer */}
       <ImageViewerModal
         isOpen={!!viewImage}
@@ -433,14 +508,10 @@ const CalendarScreen: React.FC = () => {
                     
                     {/* Main Image */}
                     {editImages.length === 0 ? (
-                        <div className="relative w-full aspect-[21/9] rounded-2xl bg-gray-50 border-2 border-dashed border-gray-200 flex flex-col items-center justify-center gap-2 hover:border-primary hover:bg-green-50/30 transition-all cursor-pointer">
-                            <input 
-                                type="file" 
-                                accept="image/*" 
-                                multiple
-                                onChange={handleImageUpload}
-                                className="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10"
-                            />
+                        <div
+                            onClick={openImagePicker}
+                            className="relative w-full aspect-[21/9] rounded-2xl bg-gray-50 border-2 border-dashed border-gray-200 flex flex-col items-center justify-center gap-2 hover:border-primary hover:bg-green-50/30 transition-all cursor-pointer"
+                        >
                             <span className="material-symbols-rounded text-3xl text-gray-300">add_photo_alternate</span>
                             <span className="text-xs font-bold text-gray-400">Add Cover Photo</span>
                         </div>
@@ -475,14 +546,10 @@ const CalendarScreen: React.FC = () => {
                                         </button>
                                     </div>
                                 ))}
-                                <div className="shrink-0 w-16 h-16 rounded-xl bg-gray-50 border-2 border-dashed border-gray-200 flex items-center justify-center text-gray-400 relative hover:border-primary cursor-pointer">
-                                    <input 
-                                        type="file" 
-                                        accept="image/*" 
-                                        multiple
-                                        onChange={handleImageUpload}
-                                        className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
-                                    />
+                                <div
+                                    onClick={openImagePicker}
+                                    className="shrink-0 w-16 h-16 rounded-xl bg-gray-50 border-2 border-dashed border-gray-200 flex items-center justify-center text-gray-400 relative hover:border-primary cursor-pointer active:scale-95 transition-transform"
+                                >
                                     <span className="material-symbols-rounded text-xl">add</span>
                                 </div>
                              </div>

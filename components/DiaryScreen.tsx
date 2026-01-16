@@ -5,9 +5,10 @@ import { Keyboard } from '@capacitor/keyboard';
 import { Capacitor } from '@capacitor/core';
 import { App as CapacitorApp } from '@capacitor/app';
 import { Haptics, ImpactStyle } from '@capacitor/haptics';
+import { NativeBiometric } from '@capgo/capacitor-native-biometric';
 import { useApp } from '../context/AppContext';
 import { formatDateKey, getDayName, getMonthName } from '../utils/dateUtils';
-import { saveImageToFilesystem, getImageSrc, compressImage, deleteImageFromFilesystem } from '../utils/imageUtils';
+import { saveImageToFilesystem, getImageSrc, compressImage, deleteImageFromFilesystem, takePhoto, pickImages } from '../utils/imageUtils';
 import { createBackupFile } from '../utils/backupUtils';
 import { BackupData } from '../types';
 import ImageViewerModal from './ImageViewerModal';
@@ -28,8 +29,12 @@ const DiaryScreen: React.FC = () => {
   const [isScrolled, setIsScrolled] = useState(false);
   const [passwordInput, setPasswordInput] = useState('');
   const [confirmPasswordInput, setConfirmPasswordInput] = useState('');
+  const [passwordHintInput, setPasswordHintInput] = useState('');
+  const [useBiometric, setUseBiometric] = useState(false);
   const [isSettingPassword, setIsSettingPassword] = useState(false);
   const [viewImage, setViewImage] = useState<string | null>(null);
+  const [showCompressionWarning, setShowCompressionWarning] = useState(false);
+  const [showImageSourceModal, setShowImageSourceModal] = useState(false);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const scrollContainerRef = useRef<HTMLDivElement>(null);
@@ -117,10 +122,34 @@ const DiaryScreen: React.FC = () => {
       showBackupMessage('error', '비밀번호가 일치하지 않습니다.');
       return;
     }
-    updateUserProfile({ ...state.userProfile, password: passwordInput });
+
+    // Check biometric availability if selected
+    let biometricEnabled = useBiometric;
+    if (useBiometric && Capacitor.isNativePlatform()) {
+      try {
+        const result = await NativeBiometric.isAvailable();
+        if (!result.isAvailable) {
+          showBackupMessage('error', '이 기기에서 생체 인식을 사용할 수 없습니다.');
+          biometricEnabled = false;
+        }
+      } catch (e) {
+        console.error('Biometric check failed', e);
+        biometricEnabled = false;
+      }
+    }
+
+    updateUserProfile({
+      ...state.userProfile,
+      password: passwordInput,
+      passwordHint: passwordHintInput || null,
+      biometricEnabled
+    });
+
     setIsSettingPassword(false);
     setPasswordInput('');
     setConfirmPasswordInput('');
+    setPasswordHintInput('');
+    setUseBiometric(false);
     showBackupMessage('success', '비밀번호가 설정되었습니다.');
   };
 
@@ -128,50 +157,98 @@ const DiaryScreen: React.FC = () => {
     if (Capacitor.isNativePlatform()) {
       await Haptics.impact({ style: ImpactStyle.Light });
     }
-    updateUserProfile({ ...state.userProfile, password: null });
+    updateUserProfile({ ...state.userProfile, password: null, biometricEnabled: false, passwordHint: null });
     showBackupMessage('success', '비밀번호가 해제되었습니다.');
   };
 
   const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files;
     if (files && files.length > 0) {
-      if (Capacitor.isNativePlatform()) {
-        await Haptics.impact({ style: ImpactStyle.Light });
-      }
+      processAndAddImages(files);
+    }
+  };
 
-      const newImages: string[] = [];
+  const processAndAddImages = async (filesOrBase64: FileList | string[]) => {
+    if (Capacitor.isNativePlatform()) {
+      await Haptics.impact({ style: ImpactStyle.Light });
+    }
 
-      // Process all selected files
-      for (let i = 0; i < files.length; i++) {
-        const file = files[i];
-        try {
-          // Read file as Base64 first
-          let base64 = await new Promise<string>((resolve, reject) => {
-            const reader = new FileReader();
-            reader.onloadend = () => {
-               if (reader.result) resolve(reader.result as string);
-               else reject('Failed to read file');
-            };
-            reader.onerror = reject;
-            reader.readAsDataURL(file);
-          });
+    const newImages: string[] = [];
 
-          // Compress if enabled
-          if (state.userProfile.compressImages) {
-             base64 = await compressImage(base64);
-          }
+    // Check if input is FileList (from Web input) or string[] (from Camera/Gallery)
+    if (filesOrBase64 instanceof FileList) {
+        for (let i = 0; i < filesOrBase64.length; i++) {
+            const file = filesOrBase64[i];
+            try {
+                let base64 = await new Promise<string>((resolve, reject) => {
+                    const reader = new FileReader();
+                    reader.onloadend = () => {
+                        if (reader.result) resolve(reader.result as string);
+                        else reject('Failed to read file');
+                    };
+                    reader.onerror = reject;
+                    reader.readAsDataURL(file);
+                });
 
-          // Save to filesystem and get URI
-          const savedUri = await saveImageToFilesystem(base64);
-          newImages.push(savedUri);
-        } catch (error) {
-          console.error('Error processing image:', error);
+                if (state.userProfile.compressImages) {
+                    base64 = await compressImage(base64);
+                }
+                const savedUri = await saveImageToFilesystem(base64);
+                newImages.push(savedUri);
+            } catch (error) {
+                console.error('Error processing image:', error);
+            }
         }
-      }
+    } else {
+        // Handle array of base64 strings (from Camera/Gallery plugin)
+        for (let base64 of filesOrBase64) {
+            try {
+                if (state.userProfile.compressImages) {
+                    base64 = await compressImage(base64);
+                }
+                const savedUri = await saveImageToFilesystem(base64);
+                newImages.push(savedUri);
+            } catch (error) {
+                console.error('Error processing image:', error);
+            }
+        }
+    }
 
-      if (newImages.length > 0) {
+    if (newImages.length > 0) {
         setImages(prev => [...prev, ...newImages]);
-      }
+    }
+  };
+
+  const handleCameraCapture = async () => {
+    setShowImageSourceModal(false);
+    const result = await takePhoto();
+    if (result) {
+        await processAndAddImages([result]);
+    }
+  };
+
+  const handleGalleryPick = async () => {
+    setShowImageSourceModal(false);
+    const results = await pickImages();
+    if (results.length > 0) {
+        await processAndAddImages(results);
+    }
+  };
+
+  const openImagePicker = () => {
+    if (Capacitor.isNativePlatform()) {
+        setShowImageSourceModal(true);
+    } else {
+        // Fallback for web
+        const input = document.createElement('input');
+        input.type = 'file';
+        input.accept = 'image/*';
+        input.multiple = true;
+        input.onchange = (e) => {
+            const files = (e.target as HTMLInputElement).files;
+            if (files) processAndAddImages(files);
+        };
+        input.click();
     }
   };
 
@@ -454,7 +531,7 @@ const DiaryScreen: React.FC = () => {
                           maxLength={4}
                           value={passwordInput}
                           onChange={e => setPasswordInput(e.target.value)}
-                          className="w-full p-3 bg-surface border border-gray-200 rounded-lg text-sm"
+                          className="w-full p-3 bg-surface border border-gray-200 rounded-lg text-sm outline-none focus:ring-2 focus:ring-primary/50"
                         />
                         <input
                           type="password"
@@ -462,21 +539,46 @@ const DiaryScreen: React.FC = () => {
                           maxLength={4}
                           value={confirmPasswordInput}
                           onChange={e => setConfirmPasswordInput(e.target.value)}
-                          className="w-full p-3 bg-surface border border-gray-200 rounded-lg text-sm"
+                          className="w-full p-3 bg-surface border border-gray-200 rounded-lg text-sm outline-none focus:ring-2 focus:ring-primary/50"
                         />
-                        <div className="flex gap-2">
+                        <input
+                          type="text"
+                          placeholder="비밀번호 힌트 (선택)"
+                          value={passwordHintInput}
+                          onChange={e => setPasswordHintInput(e.target.value)}
+                          className="w-full p-3 bg-surface border border-gray-200 rounded-lg text-sm outline-none focus:ring-2 focus:ring-primary/50"
+                        />
+
+                        <label className="flex items-center gap-2 p-1 cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={useBiometric}
+                            onChange={(e) => setUseBiometric(e.target.checked)}
+                            className="accent-primary w-4 h-4"
+                          />
+                          <span className="text-sm text-text-main">지문/Face ID 사용</span>
+                        </label>
+
+                        <div className="bg-blue-50 p-3 rounded-lg border border-blue-100">
+                          <p className="text-xs text-blue-700 leading-relaxed">
+                            <span className="font-bold block mb-1">⚠️ 주의사항</span>
+                            이 앱은 여러분의 소중한 일기를 보호하기 위해 서버에 아무것도 저장하지 않습니다. 따라서 비밀번호를 잊어버리면 개발자도 찾아드릴 수 없으니 유의하시기 바랍니다.
+                          </p>
+                        </div>
+
+                        <div className="flex gap-2 pt-2">
                           <button
                             onClick={() => setIsSettingPassword(false)}
-                            className="flex-1 py-2 bg-surface border border-gray-200 rounded-lg text-xs font-bold text-text-muted"
+                            className="flex-1 py-3 bg-surface border border-gray-200 rounded-xl text-sm font-bold text-text-muted hover:bg-gray-50"
                           >
                             취소
                           </button>
                           <button
                             onClick={handleSetPassword}
                             disabled={!passwordInput || passwordInput.length < 4}
-                            className="flex-1 py-2 bg-primary text-black rounded-lg text-xs font-bold disabled:opacity-50"
+                            className="flex-1 py-3 bg-primary text-black rounded-xl text-sm font-bold hover:brightness-110 disabled:opacity-50 disabled:hover:brightness-100 shadow-sm"
                           >
-                            확인
+                            설정 완료
                           </button>
                         </div>
                      </div>
@@ -539,12 +641,29 @@ const DiaryScreen: React.FC = () => {
                  <input
                     type="checkbox"
                     className="sr-only peer"
-                    checked={state.userProfile.compressImages || false}
-                    onChange={(e) => updateUserProfile({ ...state.userProfile, compressImages: e.target.checked })}
+                    checked={state.userProfile.compressImages}
+                    onChange={(e) => {
+                      const newValue = e.target.checked;
+                      if (!newValue) {
+                        setShowCompressionWarning(true);
+                      }
+                      updateUserProfile({ ...state.userProfile, compressImages: newValue });
+                    }}
                  />
                  <div className="w-11 h-6 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full rtl:peer-checked:after:-translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-surface after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary"></div>
                </label>
             </div>
+            {showCompressionWarning && !state.userProfile.compressImages && (
+               <div className="mt-3 p-3 bg-amber-50 border border-amber-200 rounded-xl flex items-start gap-2 animate-fade-in">
+                 <span className="material-symbols-rounded text-amber-500 text-lg shrink-0 mt-0.5">warning</span>
+                 <p className="text-xs text-amber-800 leading-relaxed">
+                   <strong>주의:</strong> 이미지 압축을 끄면 앱 용량이 빠르게 증가할 수 있으며, 백업 파일 크기도 커집니다.
+                 </p>
+                 <button onClick={() => setShowCompressionWarning(false)} className="ml-auto text-amber-400 hover:text-amber-600">
+                   <span className="material-symbols-rounded text-lg">close</span>
+                 </button>
+               </div>
+            )}
           </div>
 
           {/* Data Summary Card */}
@@ -660,14 +779,10 @@ const DiaryScreen: React.FC = () => {
         <div className="flex items-center justify-between mb-4">
           <h2 className="text-lg font-bold text-text-main">Image of the Day</h2>
         </div>
-        <div className="relative group cursor-pointer active:scale-[0.99] transition-transform">
-           <input 
-              type="file" 
-              accept="image/*" 
-              multiple
-              onChange={handleImageUpload}
-              className="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10"
-            />
+        <div
+            className="relative group cursor-pointer active:scale-[0.99] transition-transform"
+            onClick={openImagePicker}
+        >
           {images.length > 0 ? (
             <div className="w-full aspect-[4/3] rounded-[2rem] overflow-hidden shadow-md relative">
               <img
@@ -772,14 +887,10 @@ const DiaryScreen: React.FC = () => {
                    </div>
                 )})}
                 {/* Add Button for Small Images */}
-                 <div className="shrink-0 w-24 h-24 rounded-2xl bg-surface border-2 border-dashed border-gray-200 flex items-center justify-center text-gray-400 relative">
-                    <input 
-                      type="file" 
-                      accept="image/*" 
-                      multiple
-                      onChange={handleImageUpload}
-                      className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
-                    />
+                 <div
+                    onClick={openImagePicker}
+                    className="shrink-0 w-24 h-24 rounded-2xl bg-surface border-2 border-dashed border-gray-200 flex items-center justify-center text-gray-400 relative cursor-pointer active:scale-95 transition-transform"
+                 >
                     <span className="material-symbols-rounded">add</span>
                  </div>
              </div>
@@ -787,6 +898,37 @@ const DiaryScreen: React.FC = () => {
         )}
       </div>
         </>
+      )}
+
+      {/* Image Source Modal */}
+      {showImageSourceModal && (
+        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 animate-fade-in" onClick={() => setShowImageSourceModal(false)}>
+            <div className="bg-white w-full max-w-sm sm:rounded-2xl rounded-t-2xl p-6 shadow-xl animate-slide-up" onClick={e => e.stopPropagation()}>
+                <h3 className="text-lg font-bold text-text-main mb-4 text-center">Add Photo</h3>
+                <div className="flex flex-col gap-3">
+                    <button
+                        onClick={handleCameraCapture}
+                        className="flex items-center justify-center gap-3 p-4 bg-surface rounded-xl border border-gray-100 hover:bg-gray-50 active:bg-gray-100 transition-colors"
+                    >
+                        <span className="material-symbols-rounded text-primary-dark">photo_camera</span>
+                        <span className="font-bold text-text-main">Take Photo</span>
+                    </button>
+                    <button
+                        onClick={handleGalleryPick}
+                        className="flex items-center justify-center gap-3 p-4 bg-surface rounded-xl border border-gray-100 hover:bg-gray-50 active:bg-gray-100 transition-colors"
+                    >
+                        <span className="material-symbols-rounded text-blue-500">photo_library</span>
+                        <span className="font-bold text-text-main">Choose from Gallery</span>
+                    </button>
+                </div>
+                <button
+                    onClick={() => setShowImageSourceModal(false)}
+                    className="w-full mt-4 py-3 text-gray-400 font-bold text-sm hover:text-gray-600"
+                >
+                    Cancel
+                </button>
+            </div>
+        </div>
       )}
 
       {/* Image Viewer */}

@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { App as CapacitorApp } from '@capacitor/app';
 import { Capacitor } from '@capacitor/core';
+import { PrivacyScreen } from '@capacitor-community/privacy-screen';
 import { useApp } from './context/AppContext';
 import BottomNav from './components/BottomNav';
 import DiaryScreen from './components/DiaryScreen';
@@ -13,6 +14,13 @@ import { Tab } from './types';
 
 const App: React.FC = () => {
   const { isKeyboardOpen, isModalOpen, isLocked, activeTab, setActiveTab } = useApp();
+
+  // Initialize Privacy Screen
+  useEffect(() => {
+    if (Capacitor.isNativePlatform()) {
+      PrivacyScreen.enable();
+    }
+  }, []);
 
   // Back Button Logic
   useEffect(() => {

@@ -12,6 +12,7 @@ export interface DiaryEntry {
   mood: string;
   content: string;
   images: string[]; // Array of Base64 strings, first is main
+  thumbnail?: string; // Optimized thumbnail for the main image (native URI)
 }
 
 export interface ScheduleEvent {
