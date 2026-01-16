@@ -318,9 +318,9 @@ const CalendarScreen: React.FC = () => {
             </div>
             <div onClick={openEditor} className="flex-1 flex flex-col items-center justify-center p-8 bg-surface min-h-[300px] cursor-pointer group hover:bg-gray-50 transition-colors">
                 <div className="w-full max-w-[200px] aspect-square mb-6 flex items-center justify-center bg-green-50 rounded-full group-hover:scale-105 transition-transform duration-500">
-                    <span className="material-symbols-rounded text-[80px] text-primary/40 rotate-12">history_edu</span>
+                    <span className="material-symbols-rounded text-[80px] text-gray-300 rotate-12">history_edu</span>
                 </div>
-                <h3 className="text-xl font-bold text-text-main mb-2 text-center">No diary for this day</h3>
+                <h3 className="text-xl font-bold text-gray-400 mb-2 text-center">No diary for this day</h3>
                 <p className="text-gray-400 text-center text-sm max-w-[200px] leading-relaxed">
                     Tap to write your story.
                 </p>
@@ -430,7 +430,7 @@ const CalendarScreen: React.FC = () => {
 
       {/* Image Source Modal */}
       {showImageSourceModal && (
-        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/50 animate-fade-in" onClick={() => setShowImageSourceModal(false)}>
+        <div className="fixed inset-0 z-[60] flex items-end sm:items-center justify-center bg-black/50 animate-fade-in" onClick={() => setShowImageSourceModal(false)}>
             <div className="bg-white w-full max-w-sm sm:rounded-2xl rounded-t-2xl p-6 shadow-xl animate-slide-up" onClick={e => e.stopPropagation()}>
                 <h3 className="text-lg font-bold text-text-main mb-4 text-center">Add Photo</h3>
                 <div className="flex flex-col gap-3">
