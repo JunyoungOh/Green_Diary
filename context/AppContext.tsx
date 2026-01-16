@@ -455,6 +455,11 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
 
   const importData = async (backup: BackupData): Promise<{ success: boolean; message: string }> => {
     try {
+      // In Native mode with ZIP backup, 'backup' argument might be used differently by the UI,
+      // but AppContext.importData usually takes a JS object.
+      // If we are restoring from ZIP (Native), the logic is handled in `restoreBackupFile` in `backupUtils.ts`
+      // which returns the parsed data. We then pass that data here to update State/DB.
+
       if (!backup || !backup.data) {
         return { success: false, message: '잘못된 백업 파일 형식입니다.' };
       }
@@ -469,16 +474,20 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       }
 
       // Process images if on native platform
+      // NOTE: When restoring from ZIP via `restoreBackupFile`, images are already moved to filesystem
+      // and paths in `data` are updated to point to them. So we don't need to process base64 here usually.
+      // But if importing a legacy JSON backup with Base64, we still need this.
       if (Capacitor.isNativePlatform() && data.diaryEntries) {
         for (const entry of data.diaryEntries) {
           if (entry.images && entry.images.length > 0) {
             const newImages: string[] = [];
             for (const img of entry.images) {
               if (img.startsWith('data:')) {
-                // Save base64 to filesystem
+                // Legacy Base64 support
                 const savedUri = await saveImageToFilesystem(img);
                 newImages.push(savedUri);
               } else {
+                // ZIP restore path (already valid file URI or relative path processed by restoreBackupFile)
                 newImages.push(img);
               }
             }
