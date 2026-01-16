@@ -8,6 +8,7 @@ import { DiaryEntry } from '../types';
 import { saveImageToFilesystem, getImageSrc, createThumbnail, takePhoto, pickImages, compressImage } from '../utils/imageUtils';
 import ImageViewerModal from './ImageViewerModal';
 import CalendarDay from './CalendarDay';
+import FontPicker from './FontPicker';
 
 const CalendarScreen: React.FC = () => {
   const { state, addDiaryEntry, deleteDiaryEntry, isKeyboardOpen, setIsModalOpen: setGlobalModalOpen } = useApp();
@@ -38,6 +39,7 @@ const CalendarScreen: React.FC = () => {
   const [editMood, setEditMood] = useState('Happy');
   const [editText, setEditText] = useState('');
   const [editImages, setEditImages] = useState<string[]>([]);
+  const [editFont, setEditFont] = useState('Pretendard');
   
   const weekDays = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
 
@@ -79,6 +81,7 @@ const CalendarScreen: React.FC = () => {
     setEditMood(entry?.mood || 'Happy');
     setEditText(entry?.content || '');
     setEditImages(entry?.images || []);
+    setEditFont(entry?.font || 'Pretendard');
     setIsModalOpen(true);
   };
 
@@ -100,7 +103,8 @@ const CalendarScreen: React.FC = () => {
       mood: editMood,
       content: editText,
       images: editImages,
-      thumbnail
+      thumbnail,
+      font: editFont
     });
     setIsModalOpen(false);
   };
@@ -364,7 +368,9 @@ const CalendarScreen: React.FC = () => {
                     )}
 
                     <article className="prose prose-sm text-gray-600 font-medium leading-relaxed bg-white p-6 rounded-3xl shadow-sm border border-gray-50">
-                        <p>{selectedEntry.content}</p>
+                        <p style={{ fontFamily: (selectedEntry.font || 'Pretendard') === 'Pretendard' ? 'Pretendard, "Plus Jakarta Sans", sans-serif' : (selectedEntry.font || 'Pretendard') === 'Dahyun' ? 'Dahyun, Pretendard, sans-serif' : 'Peace, Pretendard, sans-serif' }}>
+                            {selectedEntry.content}
+                        </p>
                     </article>
 
                     {/* Thumbnail Gallery Row (if more than 1 image) */}
@@ -559,11 +565,15 @@ const CalendarScreen: React.FC = () => {
 
                 {/* Text Area */}
                 <div className="flex-1 min-h-[200px]">
-                    <h4 className="text-sm font-bold text-gray-400 uppercase tracking-wider mb-3">Content</h4>
+                    <div className="flex items-center justify-between mb-3">
+                        <h4 className="text-sm font-bold text-gray-400 uppercase tracking-wider">Content</h4>
+                        <FontPicker currentFont={editFont} onFontSelect={setEditFont} />
+                    </div>
                     <textarea
                         value={editText}
                         onChange={(e) => setEditText(e.target.value)}
                         className="w-full h-full min-h-[200px] bg-gray-50 rounded-2xl border-none p-4 text-base leading-relaxed text-text-main placeholder:text-gray-400 focus:ring-2 focus:ring-primary/50 resize-none"
+                        style={{ fontFamily: editFont === 'Pretendard' ? 'Pretendard, "Plus Jakarta Sans", sans-serif' : editFont === 'Dahyun' ? 'Dahyun, Pretendard, sans-serif' : 'Peace, Pretendard, sans-serif' }}
                         placeholder="What happened today?"
                     ></textarea>
                 </div>
