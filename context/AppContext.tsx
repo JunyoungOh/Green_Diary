@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect, useRef, ReactNode } from 'react';
+import React, { createContext, useContext, useState, useEffect, useRef, ReactNode, useCallback } from 'react';
 import { AppState, DiaryEntry, ScheduleEvent, Note, AppContextType, UserProfile, BackupData, Tab } from '../types';
 import { LocalNotifications } from '@capacitor/local-notifications';
 import { Capacitor } from '@capacitor/core';
@@ -294,19 +294,19 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     }
   }, [state.userProfile.password]);
 
-  const addDiaryEntry = async (entry: DiaryEntry) => {
+  const addDiaryEntry = useCallback(async (entry: DiaryEntry) => {
     await db.diaryEntries.put(entry);
     setState(prev => {
       const filtered = prev.diaryEntries.filter(e => e.date !== entry.date);
       return { ...prev, diaryEntries: [...filtered, entry] };
     });
-  };
+  }, []);
 
-  const getDiaryEntry = (date: string) => {
+  const getDiaryEntry = useCallback((date: string) => {
     return state.diaryEntries.find(e => e.date === date);
-  };
+  }, [state.diaryEntries]);
 
-  const deleteDiaryEntry = async (date: string) => {
+  const deleteDiaryEntry = useCallback(async (date: string) => {
     // We need to find the entry ID to delete by key, but here we treat date as key often.
     // However, our schema says 'id' is PK.
     // In DiaryScreen/CalendarScreen, we use formatDateKey(date) as ID usually.
@@ -318,17 +318,17 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       ...prev,
       diaryEntries: prev.diaryEntries.filter(e => e.date !== date)
     }));
-  };
+  }, []);
 
-  const addScheduleEvent = async (event: ScheduleEvent) => {
+  const addScheduleEvent = useCallback(async (event: ScheduleEvent) => {
     await db.scheduleEvents.put(event);
     setState(prev => ({ ...prev, scheduleEvents: [...prev.scheduleEvents, event] }));
     if (event.alarm && event.time && !event.completed) {
       scheduleNotification(event);
     }
-  };
+  }, []);
 
-  const updateScheduleEvent = async (event: ScheduleEvent) => {
+  const updateScheduleEvent = useCallback(async (event: ScheduleEvent) => {
     await db.scheduleEvents.put(event);
     setState(prev => ({
       ...prev,
@@ -338,9 +338,26 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     if (event.alarm && event.time && !event.completed) {
       scheduleNotification(event);
     }
-  };
+  }, []);
 
-  const toggleScheduleEvent = async (id: string) => {
+  const toggleScheduleEvent = useCallback(async (id: string) => {
+    // Note: We need to access state.scheduleEvents.
+    // To avoid dependency on state (and frequent updates), we could use functional state update pattern more,
+    // but here we need the 'event' object first to check completion status.
+    // So we'll have to depend on state.scheduleEvents or use a ref for state?
+    // Using functional update for setState is good, but we need to know the event to put in DB.
+    // A better way is to fetch from DB or find in previous state inside setState, but we need to await DB.
+
+    // For now, let's just use state.scheduleEvents in dependency array.
+    // It will change when events change, which is fine.
+    // Or we can find it in the state passed to setState, but we need to do the DB operation.
+
+    // Re-implementing to avoid state dependency if possible?
+    // Actually, context re-renders when state changes, so useCallback will re-create.
+    // This is expected. But 'unlockApp' does NOT depend on state, so it should be stable.
+    // 'toggleScheduleEvent' DOES depend on state (to find the event).
+
+    // Wait, if we use the state from the closure, we need to add state to dependency.
     const event = state.scheduleEvents.find(e => e.id === id);
     if (event) {
         const updated = { ...event, completed: !event.completed };
@@ -357,36 +374,36 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
             scheduleNotification(updated);
         }
     }
-  };
+  }, [state.scheduleEvents]);
 
-  const deleteScheduleEvent = async (id: string) => {
+  const deleteScheduleEvent = useCallback(async (id: string) => {
     await db.scheduleEvents.delete(id);
     cancelNotification(id);
     setState(prev => ({
       ...prev,
       scheduleEvents: prev.scheduleEvents.filter(e => e.id !== id)
     }));
-  };
+  }, []);
 
-  const addNote = async (note: Note) => {
+  const addNote = useCallback(async (note: Note) => {
     await db.notes.put(note);
     setState(prev => ({ ...prev, notes: [note, ...prev.notes] }));
-  };
+  }, []);
 
-  const updateNote = async (note: Note) => {
+  const updateNote = useCallback(async (note: Note) => {
     await db.notes.put(note);
     setState(prev => ({
       ...prev,
       notes: prev.notes.map(n => n.id === note.id ? note : n)
     }));
-  };
+  }, []);
 
-  const deleteNote = async (id: string) => {
+  const deleteNote = useCallback(async (id: string) => {
     await db.notes.delete(id);
     setState(prev => ({ ...prev, notes: prev.notes.filter(n => n.id !== id) }));
-  };
+  }, []);
 
-  const togglePinNote = async (id: string) => {
+  const togglePinNote = useCallback(async (id: string) => {
     const note = state.notes.find(n => n.id === id);
     if (note) {
         const updated = { ...note, pinned: !note.pinned };
@@ -398,25 +415,25 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
             ).sort((a, b) => (b.pinned === a.pinned ? 0 : b.pinned ? 1 : -1))
         }));
     }
-  };
+  }, [state.notes]);
 
-  const updateUserProfile = async (profile: UserProfile) => {
+  const updateUserProfile = useCallback(async (profile: UserProfile) => {
     await db.userProfile.put(profile, 'current_user');
     setState(prev => ({ ...prev, userProfile: profile }));
-  };
+  }, []);
 
-  const lockApp = () => {
+  const lockApp = useCallback(() => {
     if (state.userProfile.password) {
       setIsLocked(true);
     }
-  };
+  }, [state.userProfile.password]);
 
-  const unlockApp = () => {
+  const unlockApp = useCallback(() => {
     setIsLocked(false);
     lastActiveTime.current = Date.now();
-  };
+  }, []);
 
-  const exportData = async (): Promise<BackupData> => {
+  const exportData = useCallback(async (): Promise<BackupData> => {
     // Deep clone state to avoid mutating original state during processing
     const stateClone = JSON.parse(JSON.stringify(state)) as AppState;
 
@@ -451,9 +468,9 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       exportedAt: new Date().toISOString(),
       data: stateClone
     };
-  };
+  }, [state]);
 
-  const importData = async (backup: BackupData): Promise<{ success: boolean; message: string }> => {
+  const importData = useCallback(async (backup: BackupData): Promise<{ success: boolean; message: string }> => {
     try {
       // In Native mode with ZIP backup, 'backup' argument might be used differently by the UI,
       // but AppContext.importData usually takes a JS object.
@@ -519,7 +536,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       console.error('Import error:', error);
       return { success: false, message: '백업 파일을 불러오는 중 오류가 발생했습니다.' };
     }
-  };
+  }, []);
 
   return (
     <AppContext.Provider value={{
