@@ -13,7 +13,7 @@ export class GreendayDB extends Dexie {
       diaryEntries: 'id, date', // Primary key: id, Index: date
       scheduleEvents: 'id, date',
       notes: 'id',
-      userProfile: 'name' // We won't really query by name, but we need a PK. We'll manually manage the PK.
+      userProfile: '' // Out-of-line primary key (we use 'current_user' as key manually)
     });
   }
 }

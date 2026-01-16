@@ -510,6 +510,13 @@ const DiaryScreen: React.FC = () => {
                           <span className="text-sm text-text-main">지문/Face ID 사용</span>
                         </label>
 
+                        <div className="bg-blue-50 p-3 rounded-lg border border-blue-100">
+                          <p className="text-xs text-blue-700 leading-relaxed">
+                            <span className="font-bold block mb-1">⚠️ 주의사항</span>
+                            이 앱은 여러분의 소중한 일기를 보호하기 위해 서버에 아무것도 저장하지 않습니다. 따라서 비밀번호를 잊어버리면 개발자도 찾아드릴 수 없으니 유의하시기 바랍니다.
+                          </p>
+                        </div>
+
                         <div className="flex gap-2 pt-2">
                           <button
                             onClick={() => setIsSettingPassword(false)}
