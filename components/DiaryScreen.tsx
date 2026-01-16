@@ -5,6 +5,7 @@ import { Keyboard } from '@capacitor/keyboard';
 import { Capacitor } from '@capacitor/core';
 import { App as CapacitorApp } from '@capacitor/app';
 import { Haptics, ImpactStyle } from '@capacitor/haptics';
+import { NativeBiometric } from '@capgo/capacitor-native-biometric';
 import { useApp } from '../context/AppContext';
 import { formatDateKey, getDayName, getMonthName } from '../utils/dateUtils';
 import { saveImageToFilesystem, getImageSrc, compressImage, deleteImageFromFilesystem } from '../utils/imageUtils';
@@ -28,8 +29,11 @@ const DiaryScreen: React.FC = () => {
   const [isScrolled, setIsScrolled] = useState(false);
   const [passwordInput, setPasswordInput] = useState('');
   const [confirmPasswordInput, setConfirmPasswordInput] = useState('');
+  const [passwordHintInput, setPasswordHintInput] = useState('');
+  const [useBiometric, setUseBiometric] = useState(false);
   const [isSettingPassword, setIsSettingPassword] = useState(false);
   const [viewImage, setViewImage] = useState<string | null>(null);
+  const [showCompressionWarning, setShowCompressionWarning] = useState(false);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const scrollContainerRef = useRef<HTMLDivElement>(null);
@@ -117,10 +121,34 @@ const DiaryScreen: React.FC = () => {
       showBackupMessage('error', '비밀번호가 일치하지 않습니다.');
       return;
     }
-    updateUserProfile({ ...state.userProfile, password: passwordInput });
+
+    // Check biometric availability if selected
+    let biometricEnabled = useBiometric;
+    if (useBiometric && Capacitor.isNativePlatform()) {
+      try {
+        const result = await NativeBiometric.isAvailable();
+        if (!result.isAvailable) {
+          showBackupMessage('error', '이 기기에서 생체 인식을 사용할 수 없습니다.');
+          biometricEnabled = false;
+        }
+      } catch (e) {
+        console.error('Biometric check failed', e);
+        biometricEnabled = false;
+      }
+    }
+
+    updateUserProfile({
+      ...state.userProfile,
+      password: passwordInput,
+      passwordHint: passwordHintInput || null,
+      biometricEnabled
+    });
+
     setIsSettingPassword(false);
     setPasswordInput('');
     setConfirmPasswordInput('');
+    setPasswordHintInput('');
+    setUseBiometric(false);
     showBackupMessage('success', '비밀번호가 설정되었습니다.');
   };
 
@@ -128,7 +156,7 @@ const DiaryScreen: React.FC = () => {
     if (Capacitor.isNativePlatform()) {
       await Haptics.impact({ style: ImpactStyle.Light });
     }
-    updateUserProfile({ ...state.userProfile, password: null });
+    updateUserProfile({ ...state.userProfile, password: null, biometricEnabled: false, passwordHint: null });
     showBackupMessage('success', '비밀번호가 해제되었습니다.');
   };
 
@@ -454,7 +482,7 @@ const DiaryScreen: React.FC = () => {
                           maxLength={4}
                           value={passwordInput}
                           onChange={e => setPasswordInput(e.target.value)}
-                          className="w-full p-3 bg-surface border border-gray-200 rounded-lg text-sm"
+                          className="w-full p-3 bg-surface border border-gray-200 rounded-lg text-sm outline-none focus:ring-2 focus:ring-primary/50"
                         />
                         <input
                           type="password"
@@ -462,21 +490,39 @@ const DiaryScreen: React.FC = () => {
                           maxLength={4}
                           value={confirmPasswordInput}
                           onChange={e => setConfirmPasswordInput(e.target.value)}
-                          className="w-full p-3 bg-surface border border-gray-200 rounded-lg text-sm"
+                          className="w-full p-3 bg-surface border border-gray-200 rounded-lg text-sm outline-none focus:ring-2 focus:ring-primary/50"
                         />
-                        <div className="flex gap-2">
+                        <input
+                          type="text"
+                          placeholder="비밀번호 힌트 (선택)"
+                          value={passwordHintInput}
+                          onChange={e => setPasswordHintInput(e.target.value)}
+                          className="w-full p-3 bg-surface border border-gray-200 rounded-lg text-sm outline-none focus:ring-2 focus:ring-primary/50"
+                        />
+
+                        <label className="flex items-center gap-2 p-1 cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={useBiometric}
+                            onChange={(e) => setUseBiometric(e.target.checked)}
+                            className="accent-primary w-4 h-4"
+                          />
+                          <span className="text-sm text-text-main">지문/Face ID 사용</span>
+                        </label>
+
+                        <div className="flex gap-2 pt-2">
                           <button
                             onClick={() => setIsSettingPassword(false)}
-                            className="flex-1 py-2 bg-surface border border-gray-200 rounded-lg text-xs font-bold text-text-muted"
+                            className="flex-1 py-3 bg-surface border border-gray-200 rounded-xl text-sm font-bold text-text-muted hover:bg-gray-50"
                           >
                             취소
                           </button>
                           <button
                             onClick={handleSetPassword}
                             disabled={!passwordInput || passwordInput.length < 4}
-                            className="flex-1 py-2 bg-primary text-black rounded-lg text-xs font-bold disabled:opacity-50"
+                            className="flex-1 py-3 bg-primary text-black rounded-xl text-sm font-bold hover:brightness-110 disabled:opacity-50 disabled:hover:brightness-100 shadow-sm"
                           >
-                            확인
+                            설정 완료
                           </button>
                         </div>
                      </div>
@@ -539,12 +585,29 @@ const DiaryScreen: React.FC = () => {
                  <input
                     type="checkbox"
                     className="sr-only peer"
-                    checked={state.userProfile.compressImages || false}
-                    onChange={(e) => updateUserProfile({ ...state.userProfile, compressImages: e.target.checked })}
+                    checked={state.userProfile.compressImages}
+                    onChange={(e) => {
+                      const newValue = e.target.checked;
+                      if (!newValue) {
+                        setShowCompressionWarning(true);
+                      }
+                      updateUserProfile({ ...state.userProfile, compressImages: newValue });
+                    }}
                  />
                  <div className="w-11 h-6 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full rtl:peer-checked:after:-translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-surface after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary"></div>
                </label>
             </div>
+            {showCompressionWarning && !state.userProfile.compressImages && (
+               <div className="mt-3 p-3 bg-amber-50 border border-amber-200 rounded-xl flex items-start gap-2 animate-fade-in">
+                 <span className="material-symbols-rounded text-amber-500 text-lg shrink-0 mt-0.5">warning</span>
+                 <p className="text-xs text-amber-800 leading-relaxed">
+                   <strong>주의:</strong> 이미지 압축을 끄면 앱 용량이 빠르게 증가할 수 있으며, 백업 파일 크기도 커집니다.
+                 </p>
+                 <button onClick={() => setShowCompressionWarning(false)} className="ml-auto text-amber-400 hover:text-amber-600">
+                   <span className="material-symbols-rounded text-lg">close</span>
+                 </button>
+               </div>
+            )}
           </div>
 
           {/* Data Summary Card */}

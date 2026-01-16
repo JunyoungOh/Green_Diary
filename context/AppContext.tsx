@@ -136,7 +136,8 @@ const initialState: AppState = {
   userProfile: {
     name: '',
     birthDate: '',
-    language: 'en'
+    language: 'en',
+    compressImages: true
   }
 };
 
@@ -174,8 +175,13 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         diaryEntries: entries || [],
         scheduleEvents: events || [],
         notes: notes || [],
-        userProfile: profile || { name: '', birthDate: '', language: 'en' }
+        userProfile: profile || { name: '', birthDate: '', language: 'en', compressImages: true }
       };
+
+      // Ensure compressImages defaults to true if undefined (migration case)
+      if (newState.userProfile.compressImages === undefined) {
+        newState.userProfile.compressImages = true;
+      }
 
       setState(newState);
       setIsLoading(false);
