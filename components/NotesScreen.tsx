@@ -154,7 +154,7 @@ const NotesScreen: React.FC = () => {
                          </button>
                     </div>
                     
-                    <p className="text-sm text-gray-500 font-medium leading-relaxed line-clamp-3 overflow-hidden flex-1">
+                    <p className="text-sm text-gray-500 font-medium leading-relaxed line-clamp-3 overflow-hidden flex-1 font-content">
                         {note.content}
                     </p>
                     <div className="mt-auto pt-2 flex items-center justify-between">
@@ -207,7 +207,7 @@ const NotesScreen: React.FC = () => {
              />
              <textarea 
                placeholder="Write something..." 
-               className="flex-1 w-full p-4 bg-gray-50 rounded-xl border-none mb-4 focus:ring-2 focus:ring-primary resize-none text-base leading-relaxed text-gray-900 placeholder-gray-400"
+               className="flex-1 w-full p-4 bg-gray-50 rounded-xl border-none mb-4 focus:ring-2 focus:ring-primary resize-none text-base leading-relaxed text-gray-900 placeholder-gray-400 font-content"
                value={newNoteContent}
                onChange={e => setNewNoteContent(e.target.value)}
              />

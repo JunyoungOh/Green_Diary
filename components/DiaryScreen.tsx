@@ -691,6 +691,38 @@ const DiaryScreen: React.FC = () => {
              </div>
           </div>
 
+          {/* Font Settings */}
+          <div className="bg-surface rounded-2xl p-5 shadow-sm border border-gray-100">
+             <h2 className="text-lg font-semibold text-text-main mb-4 flex items-center gap-2">
+               <span className="material-symbols-rounded text-primary">text_fields</span>
+               글꼴 설정
+             </h2>
+             <div className="grid grid-cols-1 gap-2">
+               {[
+                 { id: 'pretendard', name: '기본 (Pretendard)', font: 'font-sans' },
+                 { id: 'dahyun', name: '다현체', font: 'font-[Dahyun]' },
+                 { id: 'peace', name: '평화체', font: 'font-[Peace]' }
+               ].map(fontOption => (
+                 <button
+                   key={fontOption.id}
+                   onClick={() => updateUserProfile({ ...state.userProfile, fontFamily: fontOption.id })}
+                   className={`flex items-center justify-between p-3 rounded-xl border transition-all ${
+                     (state.userProfile.fontFamily || 'pretendard') === fontOption.id
+                       ? 'bg-surface border-primary ring-1 ring-primary'
+                       : 'bg-surface border-gray-100 hover:bg-surface'
+                   }`}
+                 >
+                   <span className={`text-sm ${fontOption.font} ${(state.userProfile.fontFamily || 'pretendard') === fontOption.id ? 'text-text-main' : 'text-text-muted'}`}>
+                     {fontOption.name}
+                   </span>
+                   {(state.userProfile.fontFamily || 'pretendard') === fontOption.id && (
+                     <span className="material-symbols-rounded text-primary text-xl">check</span>
+                   )}
+                 </button>
+               ))}
+             </div>
+          </div>
+
           {/* Image Compression Settings */}
           <div className="bg-surface rounded-2xl p-5 shadow-sm border border-gray-100">
             <h2 className="text-lg font-semibold text-text-main mb-4 flex items-center gap-2">
@@ -896,7 +928,7 @@ const DiaryScreen: React.FC = () => {
             value={text}
             onFocus={scrollToInput}
             onChange={(e) => setText(e.target.value)}
-            className="w-full h-full bg-transparent border-none p-6 text-base leading-relaxed text-text-main placeholder:text-gray-400 focus:ring-0 outline-none resize-none rounded-[2rem] overflow-y-auto"
+            className="w-full h-full bg-transparent border-none p-6 text-base leading-relaxed text-text-main font-content placeholder:text-gray-400 focus:ring-0 outline-none resize-none rounded-[2rem] overflow-y-auto"
             placeholder="Write about your day... What made you feel Happy today?"
           ></textarea>
         </div>

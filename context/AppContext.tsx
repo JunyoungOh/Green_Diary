@@ -238,6 +238,18 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       root.style.setProperty(key, value);
     });
   }, [state.userProfile.theme]);
+
+  // Font Logic
+  useEffect(() => {
+    const fontMap: Record<string, string> = {
+      'pretendard': '"Pretendard", "Plus Jakarta Sans", sans-serif',
+      'dahyun': '"Dahyun", "Pretendard", sans-serif',
+      'peace': '"Peace", "Pretendard", sans-serif',
+    };
+    const font = state.userProfile.fontFamily || 'pretendard';
+    const fontValue = fontMap[font] || fontMap['pretendard'];
+    document.documentElement.style.setProperty('--font-content', fontValue);
+  }, [state.userProfile.fontFamily]);
   
   // Setup Notifications & Keyboard Listeners
   useEffect(() => {
