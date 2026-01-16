@@ -13,6 +13,8 @@ import { createBackupFile, restoreBackupFile } from '../utils/backupUtils';
 import { BackupData } from '../types';
 import ImageViewerModal from './ImageViewerModal';
 import BackupLoadingModal from './BackupLoadingModal';
+import LicenseModal from './LicenseModal';
+import FontPicker from './FontPicker';
 
 const DiaryScreen: React.FC = () => {
   const { getDiaryEntry, addDiaryEntry, state, exportData, importData, isKeyboardOpen, updateUserProfile, setIsModalOpen } = useApp();
@@ -22,6 +24,7 @@ const DiaryScreen: React.FC = () => {
   const [mood, setMood] = useState('Happy');
   const [text, setText] = useState('');
   const [images, setImages] = useState<string[]>([]);
+  const [font, setFont] = useState('Pretendard');
   const [isSaved, setIsSaved] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
   const [backupMessage, setBackupMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
@@ -38,6 +41,7 @@ const DiaryScreen: React.FC = () => {
   const [showImageSourceModal, setShowImageSourceModal] = useState(false);
   const [isBackingUp, setIsBackingUp] = useState(false);
   const [backupProgress, setBackupProgress] = useState(0);
+  const [showLicenseModal, setShowLicenseModal] = useState(false);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const scrollContainerRef = useRef<HTMLDivElement>(null);
@@ -98,6 +102,7 @@ const DiaryScreen: React.FC = () => {
       setMood(entry.mood);
       setText(entry.content);
       setImages(entry.images || []);
+      if (entry.font) setFont(entry.font);
     }
   }, [dateKey, getDiaryEntry]);
 
@@ -110,7 +115,8 @@ const DiaryScreen: React.FC = () => {
       date: dateKey,
       mood,
       content: text,
-      images
+      images,
+      font
     });
     setIsSaved(true);
     setTimeout(() => setIsSaved(false), 2000);
@@ -800,14 +806,21 @@ const DiaryScreen: React.FC = () => {
             </button>
           </div>
 
-          {/* App Info */}
+          {/* App Info & Licenses */}
           <div className="bg-surface rounded-2xl p-5">
             <div className="text-center text-gray-400 text-sm">
               <div className="flex items-center justify-center gap-2 mb-2">
                 <span className="text-2xl">🌿</span>
                 <span className="font-semibold text-text-muted">GreenDay Diary</span>
               </div>
-              <p>버전 1.0.0</p>
+              <p className="mb-4">버전 1.0.0</p>
+
+              <button
+                onClick={() => setShowLicenseModal(true)}
+                className="text-xs text-text-muted underline hover:text-text-main transition-colors"
+              >
+                오픈소스 라이선스
+              </button>
             </div>
           </div>
         </div>
@@ -890,6 +903,10 @@ const DiaryScreen: React.FC = () => {
       <div className="px-6 flex-1 flex flex-col scroll-mt-[80px]" ref={textareaRef}>
         <div className="flex items-center justify-between mb-4">
           <h2 className="text-lg font-bold text-text-main">Daily Entry</h2>
+          <FontPicker
+            currentFont={font}
+            onFontSelect={setFont}
+          />
         </div>
         <div className="relative rounded-[2rem] bg-surface shadow-soft p-1 transition-shadow hover:shadow-md h-[250px] mb-4 overflow-hidden focus-within:ring-2 focus-within:ring-primary">
           <textarea
@@ -897,6 +914,7 @@ const DiaryScreen: React.FC = () => {
             onFocus={scrollToInput}
             onChange={(e) => setText(e.target.value)}
             className="w-full h-full bg-transparent border-none p-6 text-base leading-relaxed text-text-main placeholder:text-gray-400 focus:ring-0 outline-none resize-none rounded-[2rem] overflow-y-auto"
+            style={{ fontFamily: font === 'Pretendard' ? 'Pretendard, "Plus Jakarta Sans", sans-serif' : font === 'Dahyun' ? 'Dahyun, Pretendard, sans-serif' : 'Peace, Pretendard, sans-serif' }}
             placeholder="Write about your day... What made you feel Happy today?"
           ></textarea>
         </div>
@@ -1010,6 +1028,12 @@ const DiaryScreen: React.FC = () => {
 
       {/* Backup Loading Modal */}
       {isBackingUp && <BackupLoadingModal progress={backupProgress} />}
+
+      {/* License Modal */}
+      <LicenseModal
+        isOpen={showLicenseModal}
+        onClose={() => setShowLicenseModal(false)}
+      />
     </div>
   );
 };

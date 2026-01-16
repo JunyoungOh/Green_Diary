@@ -13,6 +13,7 @@ export interface DiaryEntry {
   content: string;
   images: string[]; // Array of Base64 strings, first is main
   thumbnail?: string; // Optimized thumbnail for the main image (native URI)
+  font?: string;
 }
 
 export interface ScheduleEvent {
@@ -36,6 +37,7 @@ export interface Note {
   createdAt: number; // Timestamp
   pinned?: boolean;
   color: string;
+  font?: string;
 }
 
 export interface UserProfile {
@@ -45,6 +47,8 @@ export interface UserProfile {
   password?: string | null;
   compressImages?: boolean;
   theme?: 'green' | 'mono' | 'pink';
+  biometricEnabled?: boolean;
+  passwordHint?: string | null;
 }
 
 export interface AppState {

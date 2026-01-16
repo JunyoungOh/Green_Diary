@@ -4,6 +4,7 @@ import { Capacitor } from '@capacitor/core';
 import { Haptics, ImpactStyle } from '@capacitor/haptics';
 import { useApp } from '../context/AppContext';
 import { Note } from '../types';
+import FontPicker from './FontPicker';
 
 const NotesScreen: React.FC = () => {
   const { state, addNote, updateNote, deleteNote, togglePinNote, isKeyboardOpen, setIsModalOpen: setGlobalModalOpen } = useApp();
@@ -32,6 +33,7 @@ const NotesScreen: React.FC = () => {
   const [newNoteTitle, setNewNoteTitle] = useState('');
   const [newNoteContent, setNewNoteContent] = useState('');
   const [newNotePinned, setNewNotePinned] = useState(false);
+  const [newNoteFont, setNewNoteFont] = useState('Pretendard');
   const [newNoteCreatedAt, setNewNoteCreatedAt] = useState<number>(Date.now());
 
   const filteredNotes = state.notes.filter(note => 
@@ -44,6 +46,7 @@ const NotesScreen: React.FC = () => {
     setNewNoteTitle('');
     setNewNoteContent('');
     setNewNotePinned(false);
+    setNewNoteFont('Pretendard');
     setNewNoteCreatedAt(Date.now());
   };
 
@@ -60,6 +63,7 @@ const NotesScreen: React.FC = () => {
     setNewNoteTitle(note.title);
     setNewNoteContent(note.content);
     setNewNotePinned(note.pinned || false);
+    setNewNoteFont(note.font || 'Pretendard');
     setNewNoteCreatedAt(note.createdAt);
     setShowModal(true);
   };
@@ -76,7 +80,8 @@ const NotesScreen: React.FC = () => {
       content: newNoteContent,
       createdAt: editId ? newNoteCreatedAt : Date.now(),
       color: 'bg-white',
-      pinned: newNotePinned
+      pinned: newNotePinned,
+      font: newNoteFont
     };
 
     if (editId) {
@@ -154,7 +159,10 @@ const NotesScreen: React.FC = () => {
                          </button>
                     </div>
                     
-                    <p className="text-sm text-gray-500 font-medium leading-relaxed line-clamp-3 overflow-hidden flex-1">
+                    <p
+                        className="text-sm text-gray-500 font-medium leading-relaxed line-clamp-3 overflow-hidden flex-1"
+                        style={{ fontFamily: note.font === 'Pretendard' ? 'Pretendard, "Plus Jakarta Sans", sans-serif' : note.font === 'Dahyun' ? 'Dahyun, Pretendard, sans-serif' : 'Peace, Pretendard, sans-serif' }}
+                    >
                         {note.content}
                     </p>
                     <div className="mt-auto pt-2 flex items-center justify-between">
@@ -198,16 +206,25 @@ const NotesScreen: React.FC = () => {
                  </button>
              </div>
              
-             <input 
-               type="text" 
-               placeholder="Title" 
-               className="w-full p-4 bg-gray-50 rounded-xl border-none mb-4 focus:ring-2 focus:ring-primary font-bold text-lg text-gray-900 placeholder-gray-400"
-               value={newNoteTitle}
-               onChange={e => setNewNoteTitle(e.target.value)}
-             />
+             <div className="flex gap-2 mb-4">
+               <input
+                 type="text"
+                 placeholder="Title"
+                 className="flex-1 p-4 bg-gray-50 rounded-xl border-none focus:ring-2 focus:ring-primary font-bold text-lg text-gray-900 placeholder-gray-400"
+                 value={newNoteTitle}
+                 onChange={e => setNewNoteTitle(e.target.value)}
+               />
+               <FontPicker
+                 currentFont={newNoteFont}
+                 onFontSelect={setNewNoteFont}
+                 className="mt-2"
+               />
+             </div>
+
              <textarea 
                placeholder="Write something..." 
                className="flex-1 w-full p-4 bg-gray-50 rounded-xl border-none mb-4 focus:ring-2 focus:ring-primary resize-none text-base leading-relaxed text-gray-900 placeholder-gray-400"
+               style={{ fontFamily: newNoteFont === 'Pretendard' ? 'Pretendard, "Plus Jakarta Sans", sans-serif' : newNoteFont === 'Dahyun' ? 'Dahyun, Pretendard, sans-serif' : 'Peace, Pretendard, sans-serif' }}
                value={newNoteContent}
                onChange={e => setNewNoteContent(e.target.value)}
              />
