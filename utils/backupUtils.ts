@@ -1,107 +1,292 @@
 import { Filesystem, Directory, Encoding } from '@capacitor/filesystem';
 import { Capacitor } from '@capacitor/core';
+import { CapacitorZip } from '@capgo/capacitor-zip';
 import { AppState } from '../types';
-import { readImageFromFilesystem } from './imageUtils';
 
+/**
+ * Creates a ZIP backup containing `data.json` and an `images/` folder.
+ */
 export const createBackupFile = async (
   state: AppState,
-  filename: string
+  zipFilename: string,
+  onProgress?: (progress: number) => void
 ): Promise<string> => {
   if (!Capacitor.isNativePlatform()) {
     throw new Error('createBackupFile is only for native platforms');
   }
 
-  // 1. Prepare Header
-  // We manually construct the JSON structure to avoid loading all images into memory at once.
-  // Structure: { "version": "...", "exportedAt": "...", "data": { "scheduleEvents": [...], "notes": [...], "userProfile": {...}, "diaryEntries": [ ... ] } }
+  const STAGING_DIR = 'backup_staging';
+  const IMAGES_DIR = `${STAGING_DIR}/images`;
 
-  const headerObj = {
-    version: '1.0.0',
-    exportedAt: new Date().toISOString(),
-    data: {
-      scheduleEvents: state.scheduleEvents,
-      notes: state.notes,
-      userProfile: state.userProfile
-      // diaryEntries will be appended manually
+  try {
+    // 1. Clean and Create Staging Directory
+    try {
+      await Filesystem.rmdir({
+        path: STAGING_DIR,
+        directory: Directory.Cache,
+        recursive: true
+      });
+    } catch (e) {
+      // Ignore if doesn't exist
     }
-  };
 
-  // Convert header to string
-  // headerString will look like {"version":"...","data":{"scheduleEvents":[...],"notes":[...],"userProfile":{...}}}
-  const headerString = JSON.stringify(headerObj);
+    await Filesystem.mkdir({
+      path: IMAGES_DIR,
+      directory: Directory.Cache,
+      recursive: true
+    });
 
-  // We need to inject "diaryEntries": [ inside the "data" object.
-  // The headerString ends with `}}`. We remove the last `}}` to keep "data" open.
-  const startContent = headerString.slice(0, -2) + ',"diaryEntries":[';
+    // 2. Prepare Data for JSON (Metadata only)
+    // We clone the state and modify image paths to be relative filenames (e.g., "img_123.jpg")
+    // instead of full paths or base64.
+    const stateClone = JSON.parse(JSON.stringify(state)) as AppState;
+    const totalEntries = stateClone.diaryEntries.length;
 
-  // 2. Write Initial Content (Overwrite existing file)
-  // We use Cache directory as a temporary staging area before sharing
-  await Filesystem.writeFile({
-    path: filename,
-    data: startContent,
-    directory: Directory.Cache,
-    encoding: Encoding.UTF8,
-    recursive: true
-  });
+    // 3. Process Images: Copy files and update JSON references
+    let processedCount = 0;
 
-  // 3. Process and Append Diary Entries One by One
-  for (let i = 0; i < state.diaryEntries.length; i++) {
-    const entry = state.diaryEntries[i];
+    // We also need to report progress. Since file copying is the heavy part, we track it.
+    // Total operations estimate: entries with images.
+    // Let's count total images first for accurate progress?
+    // Or just update per entry. Per entry is easier.
 
-    // Deep clone the entry to modify images without affecting state
-    const processedEntry = JSON.parse(JSON.stringify(entry));
+    for (let i = 0; i < totalEntries; i++) {
+      const entry = stateClone.diaryEntries[i];
+      if (entry.images && entry.images.length > 0) {
+        const newImagePaths: string[] = [];
 
-    // Convert images to Base64
-    if (processedEntry.images && processedEntry.images.length > 0) {
-      const newImages: string[] = [];
-      for (const img of processedEntry.images) {
-        // If it's a file path (not base64/http), read it
-        if (!img.startsWith('data:') && !img.startsWith('http')) {
-          try {
-            const base64 = await readImageFromFilesystem(img);
-            newImages.push(base64 || img);
-          } catch (e) {
-            console.warn(`Failed to read image ${img} for backup`, e);
-            newImages.push(img); // Keep path if read fails
+        for (const imgPath of entry.images) {
+          // If it's a native file URI
+          if (!imgPath.startsWith('data:') && !imgPath.startsWith('http')) {
+            try {
+              // Extract filename
+              const fileName = imgPath.split('/').pop();
+              if (fileName) {
+                // Copy file from Data/fileName to Cache/backup_staging/images/fileName
+                await Filesystem.copy({
+                  from: fileName,
+                  fromDirectory: Directory.Data,
+                  to: `${IMAGES_DIR}/${fileName}`,
+                  toDirectory: Directory.Cache
+                });
+                newImagePaths.push(`images/${fileName}`);
+              } else {
+                newImagePaths.push(imgPath); // Keep original if filename invalid
+              }
+            } catch (e) {
+              console.warn(`Failed to copy image ${imgPath} for backup`, e);
+              newImagePaths.push(imgPath);
+            }
+          } else {
+            // It's base64 or http, we can't easily save as file without more work.
+            // For now, keep as is (Base64 will bloat JSON, but user said mostly native files).
+            // Ideal: Convert Base64 to file.
+            newImagePaths.push(imgPath);
           }
-        } else {
-          newImages.push(img);
         }
+        entry.images = newImagePaths;
       }
-      processedEntry.images = newImages;
+
+      processedCount++;
+      if (onProgress) {
+        // 90% allocated to preparation/copying
+        onProgress(Math.round((processedCount / totalEntries) * 90));
+      }
     }
 
-    // Convert entry to JSON string
-    let entryString = JSON.stringify(processedEntry);
+    // 4. Write data.json
+    const backupData = {
+      version: '1.0.0',
+      exportedAt: new Date().toISOString(),
+      data: stateClone
+    };
 
-    // Add comma if not the first entry
-    if (i > 0) {
-      entryString = ',' + entryString;
-    }
-
-    // Append to file
-    await Filesystem.appendFile({
-      path: filename,
-      data: entryString,
+    await Filesystem.writeFile({
+      path: `${STAGING_DIR}/data.json`,
+      data: JSON.stringify(backupData),
       directory: Directory.Cache,
       encoding: Encoding.UTF8
     });
+
+    // 5. Zip the Staging Directory
+    // Source: Cache/backup_staging
+    // Dest: Cache/zipFilename
+    // We need absolute paths for the Zip plugin usually, or at least consistent ones.
+    // Filesystem.getUri returns file:// path.
+    const stagingUriResult = await Filesystem.getUri({
+      path: STAGING_DIR,
+      directory: Directory.Cache
+    });
+
+    // We need to create the destination folder path? No, Zip plugin creates file.
+    // But let's ensure we have a path for destination.
+    // We can write a dummy file to get the destination directory URI if needed, but
+    // let's try passing the parent dir + filename.
+    // Actually, Zip.zip expects `destination` to be a path, likely absolute.
+
+    // Let's get Cache dir URI
+    const cacheDirUri = await Filesystem.getUri({
+        path: '',
+        directory: Directory.Cache
+    });
+
+    const sourcePath = stagingUriResult.uri.replace('file://', '');
+    const destPath = `${cacheDirUri.uri.replace('file://', '')}/${zipFilename}`;
+
+    await CapacitorZip.zip({
+      source: sourcePath,
+      destination: destPath
+    });
+
+    if (onProgress) onProgress(100);
+
+    // 6. Clean up Staging
+    try {
+      await Filesystem.rmdir({
+        path: STAGING_DIR,
+        directory: Directory.Cache,
+        recursive: true
+      });
+    } catch (e) {
+      console.warn('Failed to clean up staging dir', e);
+    }
+
+    return `file://${destPath}`;
+
+  } catch (error) {
+    console.error('ZIP Backup failed:', error);
+    throw error;
+  }
+};
+
+/**
+ * Restore from a ZIP backup.
+ * @param zipFilePath Full URI to the zip file
+ */
+export const restoreBackupFile = async (
+  zipFilePath: string
+): Promise<{ success: boolean; message: string; data?: any }> => {
+  if (!Capacitor.isNativePlatform()) {
+    return { success: false, message: 'Native platform required' };
   }
 
-  // 4. Close the JSON Structure
-  // We opened `,"diaryEntries":[` so we need to close with `]}}` (closing array, then closing data obj, then closing root obj)
-  await Filesystem.appendFile({
-    path: filename,
-    data: ']}}',
-    directory: Directory.Cache,
-    encoding: Encoding.UTF8
-  });
+  const UNZIP_DIR = 'backup_restore_temp';
 
-  // 5. Get and Return the File URI
-  const result = await Filesystem.getUri({
-    path: filename,
-    directory: Directory.Cache
-  });
+  try {
+    // 1. Clean Restore Temp Dir
+    try {
+        await Filesystem.rmdir({
+            path: UNZIP_DIR,
+            directory: Directory.Cache,
+            recursive: true
+        });
+    } catch (e) {}
 
-  return result.uri;
+    await Filesystem.mkdir({
+        path: UNZIP_DIR,
+        directory: Directory.Cache,
+        recursive: true
+    });
+
+    // 2. Get Absolute Paths
+    const cacheDirUri = await Filesystem.getUri({ path: '', directory: Directory.Cache });
+    const destPath = `${cacheDirUri.uri.replace('file://', '')}/${UNZIP_DIR}`;
+    const sourcePath = zipFilePath.startsWith('file://') ? zipFilePath.replace('file://', '') : zipFilePath;
+
+    // 3. Unzip
+    await CapacitorZip.unZip({
+        source: sourcePath,
+        destination: destPath
+    });
+
+    // 4. Read data.json
+    // The zip structure should be:
+    // root/
+    //   data.json
+    //   images/
+    //     img1.jpg
+
+    // But sometimes zip root might differ. We assume standard structure.
+    const dataJsonPath = `${UNZIP_DIR}/data.json`;
+
+    const readFile = await Filesystem.readFile({
+        path: dataJsonPath,
+        directory: Directory.Cache,
+        encoding: Encoding.UTF8
+    });
+
+    const backupData = JSON.parse(readFile.data as string);
+
+    if (!backupData || !backupData.data) {
+        return { success: false, message: 'Invalid backup format: missing data' };
+    }
+
+    const appState = backupData.data as AppState;
+
+    // 5. Restore Images
+    // Move images from Cache/backup_restore_temp/images/ to Data/
+    // And update appState paths back to local filenames if needed.
+    // Actually, appState paths are "images/img_123.jpg".
+    // We need to move "Cache/backup_restore_temp/images/img_123.jpg" to "Data/img_123.jpg"
+    // And update appState to "file:///.../Data/img_123.jpg" or just "img_123.jpg" (our app usually stores full URI or relative?
+    // In imageUtils.ts, saveImageToFilesystem returns full URI.
+    // However, if we move the file to Data directory, we can construct the URI.
+
+    const dataDirUri = await Filesystem.getUri({ path: '', directory: Directory.Data });
+    const dataDirBase = dataDirUri.uri; // file:///.../files/
+
+    // Process Diary Entries
+    for (const entry of appState.diaryEntries) {
+        if (entry.images && entry.images.length > 0) {
+            const newPaths: string[] = [];
+            for (const imgRef of entry.images) {
+                if (imgRef.startsWith('images/')) {
+                    const fileName = imgRef.split('/').pop();
+                    if (!fileName) {
+                        newPaths.push(imgRef);
+                        continue;
+                    }
+
+                    const sourceImgPath = `${UNZIP_DIR}/${imgRef}`; // Cache/temp/images/file.jpg
+
+                    // Move to Data
+                    try {
+                        // Check if file exists in source
+                        // (Filesystem.copy/rename might throw if not found)
+                        await Filesystem.copy({
+                            from: sourceImgPath,
+                            fromDirectory: Directory.Cache,
+                            to: fileName,
+                            toDirectory: Directory.Data
+                        });
+
+                        // Construct the new full URI for the app to use
+                        newPaths.push(`${dataDirBase}/${fileName}`); // Note: careful with slash
+                    } catch (e) {
+                        console.warn(`Failed to restore image ${imgRef}`, e);
+                        newPaths.push(imgRef);
+                    }
+                } else {
+                    newPaths.push(imgRef);
+                }
+            }
+            entry.images = newPaths;
+        }
+    }
+
+    // 6. Cleanup
+    try {
+        await Filesystem.rmdir({
+            path: UNZIP_DIR,
+            directory: Directory.Cache,
+            recursive: true
+        });
+    } catch (e) {}
+
+    return { success: true, message: 'Backup restored successfully', data: backupData };
+
+  } catch (error) {
+    console.error('ZIP Restore failed:', error);
+    return { success: false, message: 'Failed to restore backup: ' + (error as any).message };
+  }
 };

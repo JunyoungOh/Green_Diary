@@ -9,9 +9,10 @@ import { NativeBiometric } from '@capgo/capacitor-native-biometric';
 import { useApp } from '../context/AppContext';
 import { formatDateKey, getDayName, getMonthName } from '../utils/dateUtils';
 import { saveImageToFilesystem, getImageSrc, compressImage, deleteImageFromFilesystem, takePhoto, pickImages } from '../utils/imageUtils';
-import { createBackupFile } from '../utils/backupUtils';
+import { createBackupFile, restoreBackupFile } from '../utils/backupUtils';
 import { BackupData } from '../types';
 import ImageViewerModal from './ImageViewerModal';
+import BackupLoadingModal from './BackupLoadingModal';
 
 const DiaryScreen: React.FC = () => {
   const { getDiaryEntry, addDiaryEntry, state, exportData, importData, isKeyboardOpen, updateUserProfile, setIsModalOpen } = useApp();
@@ -35,6 +36,8 @@ const DiaryScreen: React.FC = () => {
   const [viewImage, setViewImage] = useState<string | null>(null);
   const [showCompressionWarning, setShowCompressionWarning] = useState(false);
   const [showImageSourceModal, setShowImageSourceModal] = useState(false);
+  const [isBackingUp, setIsBackingUp] = useState(false);
+  const [backupProgress, setBackupProgress] = useState(0);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const scrollContainerRef = useRef<HTMLDivElement>(null);
@@ -301,14 +304,22 @@ const DiaryScreen: React.FC = () => {
       const now = new Date();
       const date = now.toISOString().split('T')[0];
       const time = now.toTimeString().split(' ')[0].replace(/:/g, '');
-      const filename = `greenday_backup_${date}_${time}.json`;
       
       if (Capacitor.isNativePlatform()) {
-        // Use optimized streaming backup for native platforms to avoid OOM
+        // Native: Use ZIP backup
+        const filename = `greenday_backup_${date}_${time}.zip`;
+
         try {
-          // Create backup in Cache directory
-          const uri = await createBackupFile(state, filename);
+          setIsBackingUp(true);
+          setBackupProgress(0);
+
+          // Create ZIP backup
+          const uri = await createBackupFile(state, filename, (progress) => {
+            setBackupProgress(progress);
+          });
           
+          setIsBackingUp(false);
+
           // Share the file
           await Share.share({
             title: 'GreenDay Backup',
@@ -317,14 +328,15 @@ const DiaryScreen: React.FC = () => {
             dialogTitle: '백업 파일 공유'
           });
 
-          // We don't necessarily need to show the success modal if the share sheet opened,
-          // but giving feedback is good.
           showBackupMessage('success', '백업 공유 준비 완료');
         } catch (error) {
+          setIsBackingUp(false);
           console.error('Backup share failed:', error);
           showBackupMessage('error', '백업 파일 공유에 실패했습니다.');
         }
       } else {
+        // Web: Legacy JSON download
+        const filename = `greenday_backup_${date}_${time}.json`;
         // For web browsers, use standard download
         // Web images are already base64 in state, so exportData is safe
         const backup = await exportData();
@@ -359,11 +371,69 @@ const DiaryScreen: React.FC = () => {
 
     event.target.value = '';
 
+    // Native ZIP Restore Logic (This input is mostly for Web, but if Native uses it...)
+    // Wait, on Native we usually don't use <input type="file"> but maybe share target or file picker.
+    // However, if the user picks a file via this input on Android (possible in WebView):
+
+    // Check if it's ZIP
+    if (file.name.endsWith('.zip')) {
+        if (!Capacitor.isNativePlatform()) {
+             showBackupMessage('error', 'ZIP 백업은 모바일 앱에서만 복원할 수 있습니다.');
+             return;
+        }
+
+        // Handling ZIP on Native from input is tricky because we need the full file path for Zip plugin.
+        // The <input> gives us a File object which doesn't expose the full path easily in WebView.
+        // We'd need to write the Blob to a temp file first.
+
+        try {
+            setIsBackingUp(true); // Reuse loading modal
+            setBackupProgress(10); // Fake progress for restore start
+
+            // Read blob as base64 to write to file
+            const reader = new FileReader();
+            reader.readAsDataURL(file);
+            reader.onloadend = async () => {
+                const base64data = reader.result as string;
+                // remove prefix
+                const data = base64data.split(',')[1];
+
+                const tempFilename = 'restore_temp.zip';
+                const result = await Filesystem.writeFile({
+                    path: tempFilename,
+                    data: data,
+                    directory: Directory.Cache
+                });
+
+                setBackupProgress(50);
+
+                // Now restore from this path
+                const restoreResult = await restoreBackupFile(result.uri);
+
+                setBackupProgress(100);
+                setIsBackingUp(false);
+
+                if (restoreResult.success && restoreResult.data) {
+                    // restoreResult.data is already parsed BackupData from restoreBackupFile
+                    await importData(restoreResult.data as BackupData);
+                    showBackupMessage('success', '백업을 성공적으로 복원했습니다.');
+                } else {
+                    showBackupMessage('error', restoreResult.message);
+                }
+            };
+        } catch (e) {
+            setIsBackingUp(false);
+            showBackupMessage('error', '파일 처리 중 오류가 발생했습니다.');
+        }
+        return;
+    }
+
     if (!file.name.endsWith('.json')) {
-      showBackupMessage('error', 'JSON 파일만 선택할 수 있습니다.');
+      showBackupMessage('error', '지원되지 않는 파일 형식입니다.');
       return;
     }
 
+    // Legacy JSON Import
     try {
       const text = await file.text();
       const backup: BackupData = JSON.parse(text);
@@ -695,7 +765,7 @@ const DiaryScreen: React.FC = () => {
               백업 내보내기
             </h2>
             <p className="text-sm text-text-muted mb-4">
-              모든 데이터를 JSON 파일로 다운로드합니다.
+              모든 데이터를 {Capacitor.isNativePlatform() ? 'ZIP' : 'JSON'} 파일로 내보냅니다.
             </p>
             <button
               onClick={handleExport}
@@ -937,6 +1007,9 @@ const DiaryScreen: React.FC = () => {
         onClose={() => setViewImage(null)}
         imageUrl={viewImage || ''}
       />
+
+      {/* Backup Loading Modal */}
+      {isBackingUp && <BackupLoadingModal progress={backupProgress} />}
     </div>
   );
 };
