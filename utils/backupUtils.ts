@@ -199,18 +199,36 @@ export const restoreBackupFile = async (
         destination: destPath
     });
 
-    // 4. Read data.json
-    // The zip structure should be:
-    // root/
-    //   data.json
-    //   images/
-    //     img1.jpg
+    // 4. Find data.json (handle nested folders)
+    let backupRootPath = UNZIP_DIR;
+    let dataJsonFound = false;
 
-    // But sometimes zip root might differ. We assume standard structure.
-    const dataJsonPath = `${UNZIP_DIR}/data.json`;
+    // Check root first
+    const dirContents = await Filesystem.readdir({ path: UNZIP_DIR, directory: Directory.Cache });
+    if (dirContents.files.some((f: any) => f.name === 'data.json')) {
+        dataJsonFound = true;
+    } else {
+        // Check subdirectories (one level deep)
+        for (const file of dirContents.files) {
+            if (file.type === 'directory') {
+                const subPath = `${UNZIP_DIR}/${file.name}`;
+                const subContents = await Filesystem.readdir({ path: subPath, directory: Directory.Cache });
+                if (subContents.files.some((f: any) => f.name === 'data.json')) {
+                    backupRootPath = subPath;
+                    dataJsonFound = true;
+                    break;
+                }
+            }
+        }
+    }
 
+    if (!dataJsonFound) {
+         return { success: false, message: 'Invalid backup format: data.json not found' };
+    }
+
+    // Read data.json
     const readFile = await Filesystem.readFile({
-        path: dataJsonPath,
+        path: `${backupRootPath}/data.json`,
         directory: Directory.Cache,
         encoding: Encoding.UTF8
     });
@@ -224,14 +242,6 @@ export const restoreBackupFile = async (
     const appState = backupData.data as AppState;
 
     // 5. Restore Images
-    // Move images from Cache/backup_restore_temp/images/ to Data/
-    // And update appState paths back to local filenames if needed.
-    // Actually, appState paths are "images/img_123.jpg".
-    // We need to move "Cache/backup_restore_temp/images/img_123.jpg" to "Data/img_123.jpg"
-    // And update appState to "file:///.../Data/img_123.jpg" or just "img_123.jpg" (our app usually stores full URI or relative?
-    // In imageUtils.ts, saveImageToFilesystem returns full URI.
-    // However, if we move the file to Data directory, we can construct the URI.
-
     const dataDirUri = await Filesystem.getUri({ path: '', directory: Directory.Data });
     const dataDirBase = dataDirUri.uri; // file:///.../files/
 
@@ -247,12 +257,11 @@ export const restoreBackupFile = async (
                         continue;
                     }
 
-                    const sourceImgPath = `${UNZIP_DIR}/${imgRef}`; // Cache/temp/images/file.jpg
+                    // Use discovered root path
+                    const sourceImgPath = `${backupRootPath}/${imgRef}`;
 
                     // Move to Data
                     try {
-                        // Check if file exists in source
-                        // (Filesystem.copy/rename might throw if not found)
                         await Filesystem.copy({
                             from: sourceImgPath,
                             fromDirectory: Directory.Cache,
@@ -261,9 +270,10 @@ export const restoreBackupFile = async (
                         });
 
                         // Construct the new full URI for the app to use
-                        newPaths.push(`${dataDirBase}/${fileName}`); // Note: careful with slash
+                        newPaths.push(`${dataDirBase}/${fileName}`);
                     } catch (e) {
-                        console.warn(`Failed to restore image ${imgRef}`, e);
+                        console.warn(`Failed to restore image ${imgRef} from ${sourceImgPath}`, e);
+                        // If strict, we might fail here, but best effort:
                         newPaths.push(imgRef);
                     }
                 } else {
