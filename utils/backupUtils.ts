@@ -3,9 +3,20 @@ import { Capacitor } from '@capacitor/core';
 import { AppState } from '../types';
 import { readImageFromFilesystem } from './imageUtils';
 
+// Helper to append text to file with reduced boilerplate
+const appendToFile = async (path: string, data: string) => {
+  await Filesystem.appendFile({
+    path,
+    data,
+    directory: Directory.Cache,
+    encoding: Encoding.UTF8
+  });
+};
+
 export const createBackupFile = async (
   state: AppState,
-  filename: string
+  filename: string,
+  onProgress?: (progress: number) => void
 ): Promise<string> => {
   if (!Capacitor.isNativePlatform()) {
     throw new Error('createBackupFile is only for native platforms');
@@ -44,58 +55,69 @@ export const createBackupFile = async (
     recursive: true
   });
 
+  const totalEntries = state.diaryEntries.length;
+
   // 3. Process and Append Diary Entries One by One
-  for (let i = 0; i < state.diaryEntries.length; i++) {
+  for (let i = 0; i < totalEntries; i++) {
     const entry = state.diaryEntries[i];
 
-    // Deep clone the entry to modify images without affecting state
-    const processedEntry = JSON.parse(JSON.stringify(entry));
+    // Add comma separator if not the first entry
+    if (i > 0) {
+      await appendToFile(filename, ',');
+    }
 
-    // Convert images to Base64
-    if (processedEntry.images && processedEntry.images.length > 0) {
-      const newImages: string[] = [];
-      for (const img of processedEntry.images) {
-        // If it's a file path (not base64/http), read it
+    // Split entry into metadata and images to stream images efficiently.
+    const { images, ...metadata } = entry;
+
+    // Serialize metadata (e.g. {"id":"...", "content":"..."})
+    let metadataString = JSON.stringify(metadata);
+
+    // We want to insert images at the end of this object.
+    // metadataString ends with `}`. We remove it to append the images array.
+    metadataString = metadataString.slice(0, -1);
+
+    // Append metadata and start of images array
+    await appendToFile(filename, metadataString + ',"images":[');
+
+    // Stream Images
+    if (images && images.length > 0) {
+      for (let j = 0; j < images.length; j++) {
+        const img = images[j];
+        let base64 = img;
+
+        // If it's a file path (not base64/http), read it from filesystem
         if (!img.startsWith('data:') && !img.startsWith('http')) {
           try {
-            const base64 = await readImageFromFilesystem(img);
-            newImages.push(base64 || img);
+            const read = await readImageFromFilesystem(img);
+            if (read) base64 = read;
           } catch (e) {
             console.warn(`Failed to read image ${img} for backup`, e);
-            newImages.push(img); // Keep path if read fails
           }
-        } else {
-          newImages.push(img);
         }
+
+        // Add comma if not the first image
+        if (j > 0) {
+          await appendToFile(filename, ',');
+        }
+
+        // Write the image string.
+        await appendToFile(filename, JSON.stringify(base64));
       }
-      processedEntry.images = newImages;
     }
 
-    // Convert entry to JSON string
-    let entryString = JSON.stringify(processedEntry);
+    // Close images array and entry object
+    await appendToFile(filename, ']}');
 
-    // Add comma if not the first entry
-    if (i > 0) {
-      entryString = ',' + entryString;
+    // Report Progress
+    if (onProgress) {
+      const percent = Math.round(((i + 1) / totalEntries) * 100);
+      onProgress(percent);
     }
-
-    // Append to file
-    await Filesystem.appendFile({
-      path: filename,
-      data: entryString,
-      directory: Directory.Cache,
-      encoding: Encoding.UTF8
-    });
   }
 
   // 4. Close the JSON Structure
   // We opened `,"diaryEntries":[` so we need to close with `]}}` (closing array, then closing data obj, then closing root obj)
-  await Filesystem.appendFile({
-    path: filename,
-    data: ']}}',
-    directory: Directory.Cache,
-    encoding: Encoding.UTF8
-  });
+  await appendToFile(filename, ']}}');
 
   // 5. Get and Return the File URI
   const result = await Filesystem.getUri({

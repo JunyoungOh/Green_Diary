@@ -12,6 +12,7 @@ import { saveImageToFilesystem, getImageSrc, compressImage, deleteImageFromFiles
 import { createBackupFile } from '../utils/backupUtils';
 import { BackupData } from '../types';
 import ImageViewerModal from './ImageViewerModal';
+import BackupLoadingModal from './BackupLoadingModal';
 
 const DiaryScreen: React.FC = () => {
   const { getDiaryEntry, addDiaryEntry, state, exportData, importData, isKeyboardOpen, updateUserProfile, setIsModalOpen } = useApp();
@@ -35,6 +36,8 @@ const DiaryScreen: React.FC = () => {
   const [viewImage, setViewImage] = useState<string | null>(null);
   const [showCompressionWarning, setShowCompressionWarning] = useState(false);
   const [showImageSourceModal, setShowImageSourceModal] = useState(false);
+  const [isBackingUp, setIsBackingUp] = useState(false);
+  const [backupProgress, setBackupProgress] = useState(0);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const scrollContainerRef = useRef<HTMLDivElement>(null);
@@ -306,9 +309,16 @@ const DiaryScreen: React.FC = () => {
       if (Capacitor.isNativePlatform()) {
         // Use optimized streaming backup for native platforms to avoid OOM
         try {
+          setIsBackingUp(true);
+          setBackupProgress(0);
+
           // Create backup in Cache directory
-          const uri = await createBackupFile(state, filename);
+          const uri = await createBackupFile(state, filename, (progress) => {
+            setBackupProgress(progress);
+          });
           
+          setIsBackingUp(false);
+
           // Share the file
           await Share.share({
             title: 'GreenDay Backup',
@@ -321,6 +331,7 @@ const DiaryScreen: React.FC = () => {
           // but giving feedback is good.
           showBackupMessage('success', '백업 공유 준비 완료');
         } catch (error) {
+          setIsBackingUp(false);
           console.error('Backup share failed:', error);
           showBackupMessage('error', '백업 파일 공유에 실패했습니다.');
         }
@@ -937,6 +948,9 @@ const DiaryScreen: React.FC = () => {
         onClose={() => setViewImage(null)}
         imageUrl={viewImage || ''}
       />
+
+      {/* Backup Loading Modal */}
+      {isBackingUp && <BackupLoadingModal progress={backupProgress} />}
     </div>
   );
 };
