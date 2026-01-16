@@ -17,6 +17,8 @@ const fonts = [
 const FontPicker: React.FC<FontPickerProps> = ({ currentFont, onFontSelect, className = '' }) => {
   const [isOpen, setIsOpen] = useState(false);
 
+  const activeFont = fonts.find(f => f.id === currentFont) || fonts[0];
+
   const handleSelect = async (fontId: string) => {
     if (Capacitor.isNativePlatform()) {
       await Haptics.impact({ style: ImpactStyle.Light });
@@ -29,13 +31,9 @@ const FontPicker: React.FC<FontPickerProps> = ({ currentFont, onFontSelect, clas
     <div className={`relative ${className}`}>
       <button
         onClick={() => setIsOpen(!isOpen)}
-        className="flex items-center gap-1 px-3 py-1.5 rounded-full bg-surface border border-gray-200 hover:bg-gray-50 active:scale-95 transition-all shadow-sm"
+        className="flex items-center justify-center w-8 h-8 rounded-full bg-surface border border-gray-200 hover:bg-gray-50 active:scale-95 transition-all shadow-sm"
       >
-        <div className="flex items-baseline text-xs">
-            <span style={{ fontFamily: 'Pretendard' }}>가</span>
-            <span style={{ fontFamily: 'Dahyun' }} className="mx-0.5">가</span>
-            <span style={{ fontFamily: 'Peace' }}>가</span>
-        </div>
+        <span style={{ fontFamily: activeFont.family }} className="text-sm font-bold text-text-main">가</span>
       </button>
 
       {isOpen && (
