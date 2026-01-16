@@ -5,7 +5,6 @@ import { Keyboard } from '@capacitor/keyboard';
 import { Capacitor } from '@capacitor/core';
 import { App as CapacitorApp } from '@capacitor/app';
 import { Haptics, ImpactStyle } from '@capacitor/haptics';
-import { NativeBiometric } from '@capgo/capacitor-native-biometric';
 import { useApp } from '../context/AppContext';
 import { formatDateKey, getDayName, getMonthName } from '../utils/dateUtils';
 import { saveImageToFilesystem, getImageSrc, compressImage, deleteImageFromFilesystem, takePhoto, pickImages } from '../utils/imageUtils';
@@ -34,7 +33,6 @@ const DiaryScreen: React.FC = () => {
   const [passwordInput, setPasswordInput] = useState('');
   const [confirmPasswordInput, setConfirmPasswordInput] = useState('');
   const [passwordHintInput, setPasswordHintInput] = useState('');
-  const [useBiometric, setUseBiometric] = useState(false);
   const [isSettingPassword, setIsSettingPassword] = useState(false);
   const [viewImage, setViewImage] = useState<string | null>(null);
   const [showCompressionWarning, setShowCompressionWarning] = useState(false);
@@ -132,33 +130,16 @@ const DiaryScreen: React.FC = () => {
       return;
     }
 
-    // Check biometric availability if selected
-    let biometricEnabled = useBiometric;
-    if (useBiometric && Capacitor.isNativePlatform()) {
-      try {
-        const result = await NativeBiometric.isAvailable();
-        if (!result.isAvailable) {
-          showBackupMessage('error', '이 기기에서 생체 인식을 사용할 수 없습니다.');
-          biometricEnabled = false;
-        }
-      } catch (e) {
-        console.error('Biometric check failed', e);
-        biometricEnabled = false;
-      }
-    }
-
     updateUserProfile({
       ...state.userProfile,
       password: passwordInput,
-      passwordHint: passwordHintInput || null,
-      biometricEnabled
+      passwordHint: passwordHintInput || null
     });
 
     setIsSettingPassword(false);
     setPasswordInput('');
     setConfirmPasswordInput('');
     setPasswordHintInput('');
-    setUseBiometric(false);
     showBackupMessage('success', '비밀번호가 설정되었습니다.');
   };
 
@@ -166,7 +147,7 @@ const DiaryScreen: React.FC = () => {
     if (Capacitor.isNativePlatform()) {
       await Haptics.impact({ style: ImpactStyle.Light });
     }
-    updateUserProfile({ ...state.userProfile, password: null, biometricEnabled: false, passwordHint: null });
+    updateUserProfile({ ...state.userProfile, password: null, passwordHint: null });
     showBackupMessage('success', '비밀번호가 해제되었습니다.');
   };
 
@@ -593,49 +574,8 @@ const DiaryScreen: React.FC = () => {
                       </button>
                     </div>
 
-                    <div className="flex gap-2 p-1 bg-gray-100/50 rounded-lg">
-                      <button
-                        onClick={() => updateUserProfile({ ...state.userProfile, biometricEnabled: false })}
-                        className={`flex-1 py-2 px-3 rounded-md text-sm font-bold transition-all ${
-                          !state.userProfile.biometricEnabled
-                            ? 'bg-white text-primary-dark shadow-sm'
-                            : 'text-gray-400 hover:text-gray-600'
-                        }`}
-                      >
-                        비밀번호
-                      </button>
-                      <button
-                        onClick={async () => {
-                          if (Capacitor.isNativePlatform()) {
-                             try {
-                               const result = await NativeBiometric.isAvailable();
-                               if (result.isAvailable) {
-                                 updateUserProfile({ ...state.userProfile, biometricEnabled: true });
-                               } else {
-                                 showBackupMessage('error', '이 기기에서 생체 인식을 사용할 수 없습니다.');
-                               }
-                             } catch (e) {
-                               showBackupMessage('error', '생체 인식 확인 중 오류가 발생했습니다.');
-                             }
-                          } else {
-                             // Allow enabling on web for testing purposes if needed, or disable
-                             showBackupMessage('error', '모바일 앱에서만 사용할 수 있습니다.');
-                          }
-                        }}
-                        className={`flex-1 py-2 px-3 rounded-md text-sm font-bold transition-all ${
-                          state.userProfile.biometricEnabled
-                            ? 'bg-white text-primary-dark shadow-sm'
-                            : 'text-gray-400 hover:text-gray-600'
-                        }`}
-                      >
-                        생체 인식
-                      </button>
-                    </div>
-
                     <p className="text-xs text-gray-400 mt-2 px-1">
-                      {state.userProfile.biometricEnabled
-                        ? '생체 인식을 사용하여 잠금을 해제합니다. (3회 실패 시 비밀번호 사용)'
-                        : '비밀번호를 사용하여 잠금을 해제합니다.'}
+                      비밀번호를 사용하여 잠금을 해제합니다.
                     </p>
                   </div>
                 </div>
@@ -673,16 +613,6 @@ const DiaryScreen: React.FC = () => {
                           onChange={e => setPasswordHintInput(e.target.value)}
                           className="w-full p-3 bg-surface border border-gray-200 rounded-lg text-sm outline-none focus:ring-2 focus:ring-primary/50"
                         />
-
-                        <label className="flex items-center gap-2 p-1 cursor-pointer">
-                          <input
-                            type="checkbox"
-                            checked={useBiometric}
-                            onChange={(e) => setUseBiometric(e.target.checked)}
-                            className="accent-primary w-4 h-4"
-                          />
-                          <span className="text-sm text-text-main">생체 인식 (지문/Face ID) 사용</span>
-                        </label>
 
                         <div className="bg-blue-50 p-3 rounded-lg border border-blue-100">
                           <p className="text-xs text-blue-700 leading-relaxed">

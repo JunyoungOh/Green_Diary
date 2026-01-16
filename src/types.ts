@@ -47,7 +47,6 @@ export interface UserProfile {
   password?: string | null;
   compressImages?: boolean;
   theme?: 'green' | 'mono' | 'pink';
-  biometricEnabled?: boolean;
   passwordHint?: string | null;
 }
 
