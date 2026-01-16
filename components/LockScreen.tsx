@@ -33,6 +33,12 @@ const LockScreen: React.FC = () => {
 
       isVerifying.current = true;
       try {
+        const available = await NativeBiometric.isAvailable();
+        if (!available.isAvailable) {
+          setShowPasswordInput(true);
+          return;
+        }
+
         const result = await NativeBiometric.verifyIdentity({
           reason: '앱 잠금 해제',
           title: 'GreenDay 잠금 해제',
