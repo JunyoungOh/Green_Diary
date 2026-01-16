@@ -1,5 +1,68 @@
 import { Filesystem, Directory } from '@capacitor/filesystem';
 import { Capacitor } from '@capacitor/core';
+import { Camera, CameraResultType, CameraSource, Photo } from '@capacitor/camera';
+
+/**
+ * Captures a photo using the device camera.
+ */
+export const takePhoto = async (): Promise<string | undefined> => {
+  try {
+    const photo = await Camera.getPhoto({
+      quality: 90,
+      allowEditing: false,
+      resultType: CameraResultType.Base64,
+      source: CameraSource.Camera
+    });
+
+    if (photo.base64String) {
+      return `data:image/${photo.format};base64,${photo.base64String}`;
+    }
+  } catch (e) {
+    console.error('Camera cancelled or failed', e);
+  }
+  return undefined;
+};
+
+/**
+ * Picks images from the device gallery.
+ * Returns an array of base64 strings.
+ */
+export const pickImages = async (): Promise<string[]> => {
+  try {
+    const result = await Camera.pickImages({
+      quality: 90,
+      limit: 10, // Reasonable limit
+    });
+
+    const images: string[] = [];
+    // Convert photos to base64 if possible, but pickImages returns paths/webPath usually.
+    // We need to read them.
+    // Actually, pickImages returns GalleryPhotos which have webPath.
+    // On Native, we can read the file. On Web, we fetch the blob.
+
+    for (const photo of result.photos) {
+        if (Capacitor.isNativePlatform()) {
+            // Read file content
+            const base64 = await readImageFromFilesystem(photo.path || photo.webPath);
+            if (base64) images.push(base64);
+        } else {
+            // Web: fetch blob and convert
+            const response = await fetch(photo.webPath);
+            const blob = await response.blob();
+            const base64 = await new Promise<string>((resolve) => {
+                const reader = new FileReader();
+                reader.onloadend = () => resolve(reader.result as string);
+                reader.readAsDataURL(blob);
+            });
+            images.push(base64);
+        }
+    }
+    return images;
+  } catch (e) {
+    console.error('Gallery pick cancelled or failed', e);
+    return [];
+  }
+};
 
 /**
  * Saves a base64 image string to the filesystem (on native) or returns it as is (on web).
