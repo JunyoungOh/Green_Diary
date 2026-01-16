@@ -16,6 +16,15 @@ const LockScreen: React.FC = () => {
 
   // Use a ref to track if biometric verification is currently active
   const isVerifying = useRef(false);
+  // Use a ref to track if the component is mounted
+  const isMounted = useRef(false);
+
+  useEffect(() => {
+    isMounted.current = true;
+    return () => {
+      isMounted.current = false;
+    };
+  }, []);
 
   const verifyBiometric = async () => {
       // Prevent multiple concurrent calls
@@ -31,11 +40,25 @@ const LockScreen: React.FC = () => {
           description: '생체 인식을 사용하여 잠금을 해제합니다'
         });
 
+        if (!isMounted.current) return;
+
         if (result.success) {
            unlockApp();
+           return;
         }
-      } catch (e) {
+      } catch (e: any) {
+        if (!isMounted.current) return;
+
         console.error('Biometric verification failed', e);
+
+        // Ignore "User canceled" or "Authentication in progress" type errors
+        // Code 10: User canceled
+        // Code 13: Canceled by system (e.g. another prompt)
+        const msg = e?.message || '';
+        if (msg.includes('Code: 10') || msg.includes('Code: 13') || msg.includes('Canceled')) {
+            return;
+        }
+
         // Increment attempts on failure
         setBiometricAttempts(prev => {
           const newCount = prev + 1;
@@ -45,14 +68,20 @@ const LockScreen: React.FC = () => {
           return newCount;
         });
       } finally {
-        isVerifying.current = false;
+        if (isMounted.current) {
+            isVerifying.current = false;
+        }
       }
   };
 
   // Trigger biometric on mount if enabled and password input is hidden
   useEffect(() => {
     if (!showPasswordInput && state.userProfile.biometricEnabled) {
-      verifyBiometric();
+      // Small delay to ensure UI is ready
+      const timer = setTimeout(() => {
+        verifyBiometric();
+      }, 300);
+      return () => clearTimeout(timer);
     }
   }, [showPasswordInput, state.userProfile.biometricEnabled]);
 

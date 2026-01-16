@@ -46,7 +46,7 @@ export interface UserProfile {
   language: 'en' | 'ko';
   password?: string | null;
   compressImages?: boolean;
-  theme?: 'green' | 'mono' | 'pink';
+  theme?: 'green' | 'yellow' | 'pink';
   biometricEnabled?: boolean;
   passwordHint?: string | null;
 }
