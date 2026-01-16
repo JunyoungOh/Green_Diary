@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Capacitor } from '@capacitor/core';
 import { Haptics, ImpactStyle } from '@capacitor/haptics';
 import { NativeBiometric } from '@capgo/capacitor-native-biometric';
@@ -10,10 +10,18 @@ const LockScreen: React.FC = () => {
   const [error, setError] = useState(false);
   const [showHint, setShowHint] = useState(false);
 
+  // Use a ref to track if biometric verification is currently active
+  const isVerifying = useRef(false);
+
   // Trigger biometric on mount if enabled
   useEffect(() => {
+    let active = true;
     const triggerBiometric = async () => {
+      // Prevent multiple concurrent calls
+      if (isVerifying.current) return;
+
       if (state.userProfile.biometricEnabled && Capacitor.isNativePlatform()) {
+        isVerifying.current = true;
         try {
           const result = await NativeBiometric.verifyIdentity({
             reason: '앱 잠금 해제',
@@ -22,15 +30,26 @@ const LockScreen: React.FC = () => {
             description: '생체 인식을 사용하여 잠금을 해제합니다'
           });
 
-          if (result.success) {
+          if (active && result.success) {
              unlockApp();
           }
         } catch (e) {
           console.error('Biometric verification failed', e);
+        } finally {
+          if (active) {
+            isVerifying.current = false;
+          }
         }
       }
     };
+
+    // Only trigger if we are not already unlocked?
+    // This component only mounts if locked, so that's implicit.
     triggerBiometric();
+
+    return () => {
+      active = false;
+    };
   }, [state.userProfile.biometricEnabled, unlockApp]);
 
   const handleNumberClick = async (num: string) => {
@@ -130,6 +149,9 @@ const LockScreen: React.FC = () => {
         <button
           onClick={() => {
              // Retry biometric
+             if (isVerifying.current) return;
+             isVerifying.current = true;
+
              NativeBiometric.verifyIdentity({
                 reason: '앱 잠금 해제',
                 title: 'GreenDay 잠금 해제',
@@ -137,7 +159,11 @@ const LockScreen: React.FC = () => {
                 description: '생체 인식을 사용하여 잠금을 해제합니다'
              }).then(result => {
                 if(result.success) unlockApp();
-             }).catch(() => {});
+             }).catch((e) => {
+                 console.error('Biometric verification failed', e);
+             }).finally(() => {
+                 isVerifying.current = false;
+             });
           }}
           className="mt-8 flex items-center gap-2 text-primary-dark font-bold text-sm bg-primary/10 px-4 py-2 rounded-full hover:bg-primary/20 transition-colors"
         >
