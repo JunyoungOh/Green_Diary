@@ -41,21 +41,30 @@ export const pickImages = async (): Promise<string[]> => {
     // On Native, we can read the file. On Web, we fetch the blob.
 
     for (const photo of result.photos) {
-        if (Capacitor.isNativePlatform()) {
-            // Read file content
-            const base64 = await readImageFromFilesystem(photo.path || photo.webPath);
-            if (base64) images.push(base64);
-        } else {
-            // Web: fetch blob and convert
-            const response = await fetch(photo.webPath);
-            const blob = await response.blob();
-            const base64 = await new Promise<string>((resolve) => {
-                const reader = new FileReader();
-                reader.onloadend = () => resolve(reader.result as string);
-                reader.readAsDataURL(blob);
-            });
-            images.push(base64);
+      // Unified approach: Use webPath to fetch the file content
+      // This works on both Web and Native (via Capacitor's local server/bridge)
+      // and avoids permission/path issues with direct filesystem access on Android
+      if (photo.webPath) {
+        try {
+          const response = await fetch(photo.webPath);
+          const blob = await response.blob();
+          const base64 = await new Promise<string>((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onloadend = () => {
+              if (typeof reader.result === 'string') {
+                resolve(reader.result);
+              } else {
+                reject(new Error('Failed to convert blob to base64'));
+              }
+            };
+            reader.onerror = reject;
+            reader.readAsDataURL(blob);
+          });
+          images.push(base64);
+        } catch (err) {
+          console.error('Error processing picked image:', err);
         }
+      }
     }
     return images;
   } catch (e) {
