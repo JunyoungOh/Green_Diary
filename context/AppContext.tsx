@@ -210,28 +210,33 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         '--color-text-muted': '#4c9a4c',
         '--shadow-glow': '0 0 15px rgba(43, 238, 43, 0.3)',
       },
-      mono: {
-        '--color-primary': '#ffffff',
-        '--color-primary-dark': '#999999',
-        '--color-surface': '#000000',
-        '--color-surface-dark': '#111111',
-        '--color-text-main': '#ffffff',
-        '--color-text-muted': '#a3a3a3',
-        '--shadow-glow': '0 0 15px rgba(255, 255, 255, 0.3)',
+      yellow: {
+        '--color-primary': '#0ea5e9', // Sky Blue
+        '--color-primary-dark': '#0284c7', // Darker Sky Blue
+        '--color-surface': '#fefce8', // Light Yellow
+        '--color-surface-dark': '#fde047', // Yellow-300
+        '--color-text-main': '#1f2937', // Gray-800
+        '--color-text-muted': '#6b7280', // Gray-500
+        '--shadow-glow': '0 0 15px rgba(14, 165, 233, 0.3)',
       },
       pink: {
-        '--color-primary': '#fbbf24', // Amber/Yellow
-        '--color-primary-dark': '#f59e0b',
+        '--color-primary': '#ec4899', // Pink-500
+        '--color-primary-dark': '#be185d', // Pink-700
         '--color-surface': '#fff1f2', // Light Pink
-        '--color-surface-dark': '#fbcfe8', // Lighter Pink for contrast or Dark Pink
-        '--color-text-main': '#881337',
+        '--color-surface-dark': '#fbcfe8', // Lighter Pink
+        '--color-text-main': '#881337', // Rose-900
         '--color-text-muted': '#be185d',
-        '--shadow-glow': '0 0 15px rgba(251, 191, 36, 0.3)',
+        '--shadow-glow': '0 0 15px rgba(236, 72, 153, 0.3)',
       }
     };
 
-    const currentTheme = state.userProfile.theme || 'green';
-    const themeVars = themes[currentTheme] || themes['green'];
+    // Handle legacy 'mono' theme or invalid themes by falling back to 'green'
+    let themeKey = state.userProfile.theme || 'green';
+    if (themeKey === 'mono' || !themes[themeKey]) {
+        themeKey = 'green';
+    }
+
+    const themeVars = themes[themeKey];
 
     const root = document.documentElement;
     Object.entries(themeVars).forEach(([key, value]) => {

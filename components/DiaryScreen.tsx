@@ -722,8 +722,8 @@ const DiaryScreen: React.FC = () => {
              <div className="grid grid-cols-3 gap-3">
                {[
                  { id: 'green', name: '그린데이', color: '#2bee2b' },
-                 { id: 'mono', name: '모노톤', color: '#000000' },
-                 { id: 'pink', name: '핑크', color: '#fbbf24' }
+                 { id: 'yellow', name: '옐로우', color: '#facc15' },
+                 { id: 'pink', name: '핑크', color: '#ec4899' }
                ].map(theme => (
                  <button
                    key={theme.id}
