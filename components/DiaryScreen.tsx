@@ -578,17 +578,66 @@ const DiaryScreen: React.FC = () => {
             </h2>
             <div className="mt-4">
               {state.userProfile.password ? (
-                <div className="flex items-center justify-between p-3 bg-surface rounded-xl border border-gray-100">
-                  <div className="flex items-center gap-2">
-                    <span className="material-symbols-rounded text-primary-dark">lock</span>
-                    <span className="text-sm font-bold text-primary-dark">비밀번호 설정됨</span>
+                <div className="space-y-4">
+                  <div className="p-4 bg-surface rounded-xl border border-gray-100">
+                    <div className="flex items-center justify-between mb-4">
+                      <div className="flex items-center gap-2">
+                        <span className="material-symbols-rounded text-primary-dark">lock</span>
+                        <span className="text-sm font-bold text-primary-dark">잠금 방식 설정</span>
+                      </div>
+                      <button
+                        onClick={handleRemovePassword}
+                        className="text-xs font-bold text-red-500 hover:text-red-700 underline"
+                      >
+                        비밀번호 해제
+                      </button>
+                    </div>
+
+                    <div className="flex gap-2 p-1 bg-gray-100/50 rounded-lg">
+                      <button
+                        onClick={() => updateUserProfile({ ...state.userProfile, biometricEnabled: false })}
+                        className={`flex-1 py-2 px-3 rounded-md text-sm font-bold transition-all ${
+                          !state.userProfile.biometricEnabled
+                            ? 'bg-white text-primary-dark shadow-sm'
+                            : 'text-gray-400 hover:text-gray-600'
+                        }`}
+                      >
+                        비밀번호
+                      </button>
+                      <button
+                        onClick={async () => {
+                          if (Capacitor.isNativePlatform()) {
+                             try {
+                               const result = await NativeBiometric.isAvailable();
+                               if (result.isAvailable) {
+                                 updateUserProfile({ ...state.userProfile, biometricEnabled: true });
+                               } else {
+                                 showBackupMessage('error', '이 기기에서 생체 인식을 사용할 수 없습니다.');
+                               }
+                             } catch (e) {
+                               showBackupMessage('error', '생체 인식 확인 중 오류가 발생했습니다.');
+                             }
+                          } else {
+                             // Allow enabling on web for testing purposes if needed, or disable
+                             showBackupMessage('error', '모바일 앱에서만 사용할 수 있습니다.');
+                          }
+                        }}
+                        className={`flex-1 py-2 px-3 rounded-md text-sm font-bold transition-all ${
+                          state.userProfile.biometricEnabled
+                            ? 'bg-white text-primary-dark shadow-sm'
+                            : 'text-gray-400 hover:text-gray-600'
+                        }`}
+                      >
+                        생체 인식
+                      </button>
+                    </div>
+
+                    <p className="text-xs text-gray-400 mt-2 px-1">
+                      {state.userProfile.biometricEnabled
+                        ? '생체 인식을 사용하여 잠금을 해제합니다. (3회 실패 시 비밀번호 사용)'
+                        : '비밀번호를 사용하여 잠금을 해제합니다.'}
+                    </p>
                   </div>
-                  <button
-                    onClick={handleRemovePassword}
-                    className="text-xs font-bold text-red-500 hover:text-red-700 underline"
-                  >
-                    해제하기
-                  </button>
                 </div>
               ) : (
                 <div className="space-y-3">
@@ -632,7 +681,7 @@ const DiaryScreen: React.FC = () => {
                             onChange={(e) => setUseBiometric(e.target.checked)}
                             className="accent-primary w-4 h-4"
                           />
-                          <span className="text-sm text-text-main">지문/Face ID 사용</span>
+                          <span className="text-sm text-text-main">생체 인식 (지문/Face ID) 사용</span>
                         </label>
 
                         <div className="bg-blue-50 p-3 rounded-lg border border-blue-100">
