@@ -503,7 +503,7 @@ const DiaryScreen: React.FC = () => {
       <input
         ref={fileInputRef}
         type="file"
-        accept=".json"
+        accept=".json, .zip, application/json, application/zip, application/x-zip-compressed"
         onChange={handleFileChange}
         className="hidden"
       />
