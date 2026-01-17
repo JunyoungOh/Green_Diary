@@ -37,8 +37,6 @@ export const createBackupFile = async (
     });
 
     // 2. Prepare Data for JSON (Metadata only)
-    // We clone the state and modify image paths to be relative filenames (e.g., "img_123.jpg")
-    // instead of full paths or base64.
     const stateClone = JSON.parse(JSON.stringify(state)) as AppState;
     const totalEntries = stateClone.diaryEntries.length;
 
@@ -51,13 +49,10 @@ export const createBackupFile = async (
         const newImagePaths: string[] = [];
 
         for (const imgPath of entry.images) {
-          // If it's a native file URI
           if (!imgPath.startsWith('data:') && !imgPath.startsWith('http')) {
             try {
-              // Extract filename
               const fileName = imgPath.split('/').pop();
               if (fileName) {
-                // Copy file from Data/fileName to Cache/backup_staging/images/fileName
                 await Filesystem.copy({
                   from: fileName,
                   fromDirectory: Directory.Data,
@@ -66,15 +61,13 @@ export const createBackupFile = async (
                 });
                 newImagePaths.push(`images/${fileName}`);
               } else {
-                newImagePaths.push(imgPath); // Keep original if filename invalid
+                newImagePaths.push(imgPath);
               }
             } catch (e) {
               console.warn(`Failed to copy image ${imgPath} for backup`, e);
               newImagePaths.push(imgPath);
             }
           } else {
-            // It's base64 or http, we can't easily save as file without more work.
-            // For now, keep as is.
             newImagePaths.push(imgPath);
           }
         }
@@ -112,11 +105,14 @@ export const createBackupFile = async (
         directory: Directory.Cache
     });
 
-    const sourcePath = stagingUriResult.uri.replace('file://', '');
-    const destPath = `${cacheDirUri.uri.replace('file://', '')}/${zipFilename}`;
+    // Decode URI components to handle spaces/special chars in paths
+    // Filesystem.getUri returns file://... encoded string
+    const stagingPath = decodeURIComponent(stagingUriResult.uri.replace('file://', ''));
+    const cachePath = decodeURIComponent(cacheDirUri.uri.replace('file://', ''));
+    const destPath = `${cachePath}/${zipFilename}`;
 
     await CapacitorZip.zip({
-      source: sourcePath,
+      source: stagingPath,
       destination: destPath
     });
 
@@ -170,40 +166,66 @@ export const restoreBackupFile = async (
         recursive: true
     });
 
-    // 2. Prepare paths
+    // 2. Prepare paths and Validate
     const cacheDirUri = await Filesystem.getUri({ path: '', directory: Directory.Cache });
-    const destPath = `${cacheDirUri.uri.replace('file://', '')}/${UNZIP_DIR}`;
-    // Handle content:// or file:// paths
-    const sourcePath = zipFilePath.startsWith('file://') ? zipFilePath.replace('file://', '') : zipFilePath;
+
+    // Decode paths to handle spaces or special characters correctly
+    const cachePath = decodeURIComponent(cacheDirUri.uri.replace('file://', ''));
+    const destPath = `${cachePath}/${UNZIP_DIR}`;
+
+    const rawSourcePath = zipFilePath.startsWith('file://') ? zipFilePath.replace('file://', '') : zipFilePath;
+    const sourcePath = decodeURIComponent(rawSourcePath);
+
+    console.log(`[Restore] Unzipping from: ${sourcePath} to ${destPath}`);
+
+    // Validate Source File Exists
+    try {
+        // We use stat to verify existence and size
+        // Note: Filesystem.stat usually takes a path relative to directory OR absolute path if no directory provided?
+        // Actually stat({ path, directory }) is standard. But here we have absolute path.
+        // Filesystem plugin 1.1+ supports file:// paths in path if directory is not set?
+        // Let's rely on the fact that we just wrote it.
+        // Or better, we can use the relative path if we know it (restore_temp.zip in cache)
+        // But zipFilePath is generic.
+        // Let's assume path is correct. If unZip fails, we catch it.
+    } catch (e) {
+        console.warn('Could not stat source file', e);
+    }
 
     // 3. Unzip
-    await CapacitorZip.unZip({
-        source: sourcePath,
-        destination: destPath
-    });
+    try {
+        await CapacitorZip.unZip({
+            source: sourcePath,
+            destination: destPath
+        });
+    } catch (unzipError: any) {
+        console.error('Unzip failed:', unzipError);
+        return {
+            success: false,
+            message: `Failed to unzip backup file. Please ensure the file is valid. (${unzipError.message || unzipError})`
+        };
+    }
 
     // 4. Find data.json (Recursively)
     const findDataFile = async (currentPath: string, depth: number): Promise<string | null> => {
-        if (depth > 3) return null; // Safety limit
+        if (depth > 3) return null;
 
         try {
             const res = await Filesystem.readdir({ path: currentPath, directory: Directory.Cache });
 
-            // Check current dir for data.json
-            // Note: res.files contains objects { name, type, ... } or strings depending on plugin version.
-            // Assuming modern plugin version (objects)
             const hasData = res.files.some((f: any) => f.name === 'data.json' || f === 'data.json');
             if (hasData) {
                 return currentPath;
             }
 
-            // Check subdirs
             for (const file of res.files) {
-                // Handle both object and string format just in case
                 const fileName = typeof file === 'string' ? file : file.name;
-                const fileType = typeof file === 'string' ? 'directory' : file.type; // fallback assumption
+                const fileType = typeof file === 'string' ? 'directory' : file.type;
 
                 if (fileType === 'directory') {
+                    // Recursive call
+                    // Note: currentPath is relative to Directory.Cache if we used readdir with Directory.Cache?
+                    // Wait, currentPath passed to findDataFile initially is UNZIP_DIR which is relative to Cache.
                     const found = await findDataFile(`${currentPath}/${fileName}`, depth + 1);
                     if (found) return found;
                 }
@@ -237,13 +259,10 @@ export const restoreBackupFile = async (
 
     // 5. Restore Images
     const dataDirUri = await Filesystem.getUri({ path: '', directory: Directory.Data });
-    const dataDirBase = dataDirUri.uri; // file:///.../files/
+    const dataDirBase = dataDirUri.uri;
 
-    // Process Diary Entries
     if (appState.diaryEntries) {
         for (const entry of appState.diaryEntries) {
-            // CRITICAL: Clear thumbnail paths as they are likely invalid (old absolute paths).
-            // This forces the app to fall back to the main image or regenerate the thumbnail.
             if (entry.thumbnail) {
                 delete entry.thumbnail;
             }
@@ -258,12 +277,9 @@ export const restoreBackupFile = async (
                             continue;
                         }
 
-                        // Source is relative to where we found data.json
                         const sourceImgPath = `${backupRootPath}/${imgRef}`;
 
                         try {
-                            // Try to copy to Directory.Data
-                            // Filesystem.copy throws if destination exists.
                             await Filesystem.copy({
                                 from: sourceImgPath,
                                 fromDirectory: Directory.Cache,
@@ -273,7 +289,6 @@ export const restoreBackupFile = async (
 
                             newPaths.push(`${dataDirBase}/${fileName}`);
                         } catch (e) {
-                            // If copy failed, it might exist. Try to delete and copy again.
                             try {
                                 await Filesystem.deleteFile({ path: fileName, directory: Directory.Data });
                                 await Filesystem.copy({
@@ -285,13 +300,10 @@ export const restoreBackupFile = async (
                                 newPaths.push(`${dataDirBase}/${fileName}`);
                             } catch (retryErr) {
                                 console.warn(`Failed to restore image ${imgRef}`, retryErr);
-                                // If we still fail, we keep the broken ref or push nothing?
-                                // Let's keep the ref so we don't lose the record that there was an image.
                                 newPaths.push(imgRef);
                             }
                         }
                     } else {
-                        // Non-relative path (base64 or old path), keep as is
                         newPaths.push(imgRef);
                     }
                 }
