@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -22,6 +23,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -32,6 +34,8 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -54,12 +58,34 @@ import java.util.Locale
 @Composable
 fun WriteDiaryScreen(
     viewModel: DiaryViewModel,
+    entryId: String? = null,
     onNavigateBack: () -> Unit
 ) {
+    val entries by viewModel.allEntries.collectAsState()
+    val existingEntry = remember(entries, entryId) { entries.find { it.id == entryId } }
+
     var content by remember { mutableStateOf("") }
     var selectedImageUri by remember { mutableStateOf<Uri?>(null) }
     var savedImagePath by remember { mutableStateOf<String?>(null) }
+    var dateStr by remember { mutableStateOf("") }
+
     val context = LocalContext.current
+
+    // Initialize state if editing
+    LaunchedEffect(existingEntry) {
+        if (existingEntry != null) {
+            content = existingEntry.content
+            if (existingEntry.images.isNotEmpty()) {
+                savedImagePath = existingEntry.images.first()
+            }
+            dateStr = existingEntry.date
+        } else {
+            // New Entry default
+            if (dateStr.isEmpty()) {
+                dateStr = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(Date())
+            }
+        }
+    }
 
     // Image Picker Launcher
     val pickMedia = rememberLauncherForActivityResult(
@@ -67,7 +93,6 @@ fun WriteDiaryScreen(
     ) { uri ->
         if (uri != null) {
             selectedImageUri = uri
-            // Immediately save to internal storage to persist
             val path = FileUtils.saveImageToInternalStorage(context, uri)
             savedImagePath = path
         }
@@ -76,21 +101,32 @@ fun WriteDiaryScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Write Diary") },
+                title = { Text(if (entryId == null) "Write Diary" else "Edit Diary") },
                 navigationIcon = {
                     IconButton(onClick = onNavigateBack) {
                         Icon(Icons.Default.ArrowBack, contentDescription = "Back")
                     }
                 },
                 actions = {
+                    if (entryId != null && existingEntry != null) {
+                         IconButton(
+                            onClick = {
+                                viewModel.deleteEntry(existingEntry)
+                                onNavigateBack()
+                            }
+                        ) {
+                            Icon(Icons.Default.Delete, contentDescription = "Delete", tint = MaterialTheme.colorScheme.error)
+                        }
+                    }
                     IconButton(
                         onClick = {
-                            val currentDate = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(Date())
+                            val finalDate = if (dateStr.isNotEmpty()) dateStr else SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(Date())
                             val images = if (savedImagePath != null) listOf(savedImagePath!!) else emptyList()
                             viewModel.addOrUpdateEntry(
-                                date = currentDate,
+                                date = finalDate,
                                 content = content,
-                                images = images
+                                images = images,
+                                existingId = entryId
                             )
                             onNavigateBack()
                         }
@@ -109,9 +145,9 @@ fun WriteDiaryScreen(
                 .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            // Date Display (Static for now)
+            // Date Display
             Text(
-                text = SimpleDateFormat("yyyy. MM. dd. (EEE)", Locale.getDefault()).format(Date()),
+                text = dateStr, // Could format nicely
                 style = MaterialTheme.typography.titleMedium
             )
 
@@ -133,7 +169,7 @@ fun WriteDiaryScreen(
             ) {
                 Icon(Icons.Default.Add, contentDescription = null)
                 Spacer(Modifier.width(8.dp))
-                Text("Add Photo")
+                Text("Add/Change Photo")
             }
 
             // Image Preview
