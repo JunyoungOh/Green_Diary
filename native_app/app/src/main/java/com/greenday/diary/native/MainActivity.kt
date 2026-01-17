@@ -18,10 +18,10 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.greenday.diary.native.ui.GreenDayNativeTheme
-import com.greenday.diary.native.ui.screens.DiaryListScreen
 import com.greenday.diary.native.ui.screens.EntryDetailScreen
 import com.greenday.diary.native.ui.screens.LockMode
 import com.greenday.diary.native.ui.screens.LockScreen
+import com.greenday.diary.native.ui.screens.MainScreen
 import com.greenday.diary.native.ui.screens.SettingsScreen
 import com.greenday.diary.native.ui.screens.WriteDiaryScreen
 import com.greenday.diary.native.utils.NotificationUtils
@@ -70,10 +70,11 @@ class MainActivity : ComponentActivity() {
                                 onCancel = { finish() }
                             )
                         } else {
-                            NavHost(navController = navController, startDestination = "home") {
-                            composable("home") {
-                                DiaryListScreen(
+                        NavHost(navController = navController, startDestination = "main") {
+                            composable("main") {
+                                MainScreen(
                                     viewModel = viewModel,
+                                    navController = navController,
                                     onNavigateToWrite = { navController.navigate("write") },
                                     onNavigateToSettings = { navController.navigate("settings") },
                                     onNavigateToDetail = { id -> navController.navigate("detail/$id") }

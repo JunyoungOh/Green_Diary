@@ -34,6 +34,28 @@ class DiaryViewModel(application: Application) : AndroidViewModel(application) {
 
         userProfile = repository.getUserProfile()
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
+
+        initializeUserProfile()
+    }
+
+    private fun initializeUserProfile() {
+        viewModelScope.launch {
+            // Check if profile exists (by collecting one value from flow or simple check if DAO supported it)
+            // Since we observe the flow, if it remains null for a bit, we can try to insert default.
+            // Better approach: DAO query to get one-shot. But here we can just try insert 'ON CONFLICT IGNORE' if we had that,
+            // or just check the flow.
+            // Let's rely on repository to do a safe check/insert.
+            // For simplicity in this structure:
+            repository.getUserProfile().collect { profile ->
+                if (profile == null) {
+                    repository.saveUserProfile(UserProfile()) // Default ID is "current_user"
+                }
+                // Cancel collection after first check to avoid loop if we insert?
+                // No, collect is infinite. We need take(1) or similar, but we are inside launch.
+                // Actually, just checking once is enough.
+                throw kotlinx.coroutines.CancellationException("Profile check done")
+            }
+        }
     }
 
     fun addOrUpdateEntry(
@@ -44,16 +66,39 @@ class DiaryViewModel(application: Application) : AndroidViewModel(application) {
     ) {
         viewModelScope.launch {
             val id = existingId ?: UUID.randomUUID().toString()
-            val entry = DiaryEntry(
-                id = id,
-                date = date,
-                content = content,
-                images = images,
-                // Create thumbnail logic could be added here or in Repository
-                // For now, use the first image as thumbnail if available
-                thumbnail = images.firstOrNull()
-            )
-            repository.insertEntry(entry)
+
+            val entryToSave = if (existingId != null) {
+                // Fetch existing to preserve other fields
+                val existing = _currentEntry.value ?: allEntries.value.find { it.id == existingId }
+
+                if (existing != null) {
+                     existing.copy(
+                        date = date,
+                        content = content,
+                        images = images,
+                        thumbnail = images.firstOrNull()
+                    )
+                } else {
+                     // Fallback if not found (should rarely happen if ID passed)
+                     DiaryEntry(
+                        id = id,
+                        date = date,
+                        content = content,
+                        images = images,
+                        thumbnail = images.firstOrNull()
+                    )
+                }
+            } else {
+                // New Entry
+                DiaryEntry(
+                    id = id,
+                    date = date,
+                    content = content,
+                    images = images,
+                    thumbnail = images.firstOrNull()
+                )
+            }
+            repository.insertEntry(entryToSave)
         }
     }
 

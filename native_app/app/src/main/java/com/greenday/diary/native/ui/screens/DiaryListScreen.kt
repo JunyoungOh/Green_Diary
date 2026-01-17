@@ -31,15 +31,10 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRow
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -51,11 +46,8 @@ import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.greenday.diary.native.data.DiaryEntry
-import com.greenday.diary.native.ui.components.CalendarView
 import com.greenday.diary.native.viewmodel.DiaryViewModel
 import java.io.File
-import java.time.LocalDate
-import java.time.YearMonth
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -67,35 +59,16 @@ fun DiaryListScreen(
 ) {
     val entries by viewModel.allEntries.collectAsState()
 
-    // View Mode: 0 = List, 1 = Calendar
-    var selectedTabIndex by remember { mutableStateOf(0) }
-    val tabs = listOf("List", "Calendar")
-
-    // Calendar State
-    var currentMonth by remember { mutableStateOf(YearMonth.now()) }
-    var selectedDate by remember { mutableStateOf<LocalDate?>(null) }
-
     Scaffold(
         topBar = {
-            Column {
-                TopAppBar(
-                    title = { Text("My Diary") },
-                    actions = {
-                        IconButton(onClick = onNavigateToSettings) {
-                            Icon(Icons.Default.Settings, contentDescription = "Settings")
-                        }
-                    }
-                )
-                TabRow(selectedTabIndex = selectedTabIndex) {
-                    tabs.forEachIndexed { index, title ->
-                        Tab(
-                            selected = selectedTabIndex == index,
-                            onClick = { selectedTabIndex = index },
-                            text = { Text(title) }
-                        )
+            TopAppBar(
+                title = { Text("My Diary") },
+                actions = {
+                    IconButton(onClick = onNavigateToSettings) {
+                        Icon(Icons.Default.Settings, contentDescription = "Settings")
                     }
                 }
-            }
+            )
         },
         floatingActionButton = {
             FloatingActionButton(
@@ -106,80 +79,29 @@ fun DiaryListScreen(
             }
         }
     ) { paddingValues ->
-        if (selectedTabIndex == 0) {
-            // LIST VIEW
-            if (entries.isEmpty()) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(paddingValues),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = "No diary entries yet.\nTap + to write one!",
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = Color.Gray
-                    )
-                }
-            } else {
-                LazyColumn(
-                    contentPadding = PaddingValues(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(paddingValues)
-                ) {
-                    items(entries) { entry ->
-                        DiaryItem(entry = entry, onClick = { onNavigateToDetail(entry.id) })
-                    }
-                }
+        if (entries.isEmpty()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(paddingValues),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = "No diary entries yet.\nTap + to write one!",
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = Color.Gray
+                )
             }
         } else {
-            // CALENDAR VIEW
-            Column(
+            LazyColumn(
+                contentPadding = PaddingValues(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(paddingValues)
-                    .verticalScroll(androidx.compose.foundation.rememberScrollState())
             ) {
-                CalendarView(
-                    currentMonth = currentMonth,
-                    onMonthChange = { currentMonth = it },
-                    selectedDate = selectedDate,
-                    onDateSelected = { date ->
-                        // Toggle selection
-                        selectedDate = if (selectedDate == date) null else date
-                    },
-                    entries = entries
-                )
-
-                // Selected Date Entries
-                if (selectedDate != null) {
-                    Text(
-                        text = "Entries for $selectedDate",
-                        style = MaterialTheme.typography.titleMedium,
-                        modifier = Modifier.padding(16.dp)
-                    )
-
-                    val dateStr = selectedDate.toString() // "yyyy-MM-dd"
-                    val filteredEntries = entries.filter { it.date.startsWith(dateStr) }
-
-                    if (filteredEntries.isEmpty()) {
-                         Text(
-                            text = "No entries for this day.",
-                            modifier = Modifier.padding(horizontal = 16.dp),
-                            color = Color.Gray
-                        )
-                    } else {
-                        Column(
-                            verticalArrangement = Arrangement.spacedBy(12.dp),
-                            modifier = Modifier.padding(16.dp)
-                        ) {
-                            filteredEntries.forEach { entry ->
-                                DiaryItem(entry = entry, onClick = { onNavigateToDetail(entry.id) })
-                            }
-                        }
-                    }
+                items(entries) { entry ->
+                    DiaryItem(entry = entry, onClick = { onNavigateToDetail(entry.id) })
                 }
             }
         }

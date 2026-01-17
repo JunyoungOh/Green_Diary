@@ -15,16 +15,20 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 
+private val GreenPrimary = androidx.compose.ui.graphics.Color(0xFF2BEE2B)
+private val GreenSecondary = androidx.compose.ui.graphics.Color(0xFF2E7D32)
+private val GreenContainer = androidx.compose.ui.graphics.Color(0xFFE8F5E9)
+
 private val DarkColorScheme = darkColorScheme(
-    primary = androidx.compose.ui.graphics.Color(0xFF6650a4),
-    secondary = androidx.compose.ui.graphics.Color(0xFF625b71),
-    tertiary = androidx.compose.ui.graphics.Color(0xFF7D5260)
+    primary = GreenPrimary,
+    secondary = GreenSecondary,
+    tertiary = GreenContainer
 )
 
 private val LightColorScheme = lightColorScheme(
-    primary = androidx.compose.ui.graphics.Color(0xFF6650a4),
-    secondary = androidx.compose.ui.graphics.Color(0xFF625b71),
-    tertiary = androidx.compose.ui.graphics.Color(0xFF7D5260)
+    primary = GreenPrimary,
+    secondary = GreenSecondary,
+    tertiary = GreenContainer
 )
 
 @Composable
