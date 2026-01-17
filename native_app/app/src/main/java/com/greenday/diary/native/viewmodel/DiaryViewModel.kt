@@ -66,4 +66,31 @@ class DiaryViewModel(application: Application) : AndroidViewModel(application) {
     fun selectEntry(entry: DiaryEntry?) {
         _currentEntry.value = entry
     }
+
+    // Backup
+    private val _backupStatus = MutableStateFlow<Result<Unit>?>(null)
+    val backupStatus: StateFlow<Result<Unit>?> = _backupStatus
+
+    fun performBackup(context: android.content.Context, uri: android.net.Uri) {
+        viewModelScope.launch {
+            _backupStatus.value = null // Reset
+            val db = AppDatabase.getDatabase(context)
+            val result = com.greenday.diary.native.utils.BackupManager.createBackup(context, db, uri)
+            _backupStatus.value = result
+        }
+    }
+
+    fun performRestore(context: android.content.Context, uri: android.net.Uri) {
+        viewModelScope.launch {
+            _backupStatus.value = null // Reset
+            val db = AppDatabase.getDatabase(context)
+            val result = com.greenday.diary.native.utils.BackupManager.restoreBackup(context, db, uri)
+            _backupStatus.value = result
+            // Refresh flows will happen automatically as they are observing DB
+        }
+    }
+
+    fun clearBackupStatus() {
+        _backupStatus.value = null
+    }
 }

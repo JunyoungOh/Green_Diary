@@ -14,6 +14,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import com.greenday.diary.native.ui.GreenDayNativeTheme
 import com.greenday.diary.native.ui.screens.DiaryListScreen
+import com.greenday.diary.native.ui.screens.SettingsScreen
 import com.greenday.diary.native.ui.screens.WriteDiaryScreen
 import com.greenday.diary.native.utils.PrivacyUtils
 import com.greenday.diary.native.viewmodel.DiaryViewModel
@@ -40,11 +41,18 @@ class MainActivity : ComponentActivity() {
                         composable("home") {
                             DiaryListScreen(
                                 viewModel = viewModel,
-                                onNavigateToWrite = { navController.navigate("write") }
+                                onNavigateToWrite = { navController.navigate("write") },
+                                onNavigateToSettings = { navController.navigate("settings") }
                             )
                         }
                         composable("write") {
                             WriteDiaryScreen(
+                                viewModel = viewModel,
+                                onNavigateBack = { navController.popBackStack() }
+                            )
+                        }
+                        composable("settings") {
+                            SettingsScreen(
                                 viewModel = viewModel,
                                 onNavigateBack = { navController.popBackStack() }
                             )
