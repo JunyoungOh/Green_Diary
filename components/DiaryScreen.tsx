@@ -358,10 +358,6 @@ const DiaryScreen: React.FC = () => {
 
     event.target.value = '';
 
-    // Native ZIP Restore Logic (This input is mostly for Web, but if Native uses it...)
-    // Wait, on Native we usually don't use <input type="file"> but maybe share target or file picker.
-    // However, if the user picks a file via this input on Android (possible in WebView):
-
     // Check if it's ZIP
     if (file.name.endsWith('.zip')) {
         if (!Capacitor.isNativePlatform()) {
@@ -369,71 +365,100 @@ const DiaryScreen: React.FC = () => {
              return;
         }
 
-        // Handling ZIP on Native from input is tricky because we need the full file path for Zip plugin.
-        // The <input> gives us a File object which doesn't expose the full path easily in WebView.
-        // We'd need to write the Blob to a temp file first.
-
         try {
-            setIsBackingUp(true); // Reuse loading modal
-            setBackupProgress(10); // Fake progress for restore start
+            setIsBackingUp(true);
+            setBackupProgress(10);
 
-            // Read blob as base64 to write to file
-            const reader = new FileReader();
-            reader.readAsDataURL(file);
-            reader.onloadend = async () => {
-                const base64data = reader.result as string;
-                // remove prefix
-                const data = base64data.split(',')[1];
+            // Read file as ArrayBuffer for more reliable binary handling
+            const arrayBuffer = await file.arrayBuffer();
+            const uint8Array = new Uint8Array(arrayBuffer);
+            
+            // Convert to base64 manually for better reliability
+            let binary = '';
+            const chunkSize = 8192;
+            for (let i = 0; i < uint8Array.length; i += chunkSize) {
+                const chunk = uint8Array.subarray(i, Math.min(i + chunkSize, uint8Array.length));
+                binary += String.fromCharCode.apply(null, Array.from(chunk));
+            }
+            const base64data = btoa(binary);
 
-                const tempFilename = 'restore_temp.zip';
-                const result = await Filesystem.writeFile({
-                    path: tempFilename,
-                    data: data,
-                    directory: Directory.Cache
-                });
+            setBackupProgress(30);
 
-                setBackupProgress(50);
+            const tempFilename = `restore_temp_${Date.now()}.zip`;
+            
+            // Write ZIP file to cache
+            const result = await Filesystem.writeFile({
+                path: tempFilename,
+                data: base64data,
+                directory: Directory.Cache
+                // No encoding = base64 is decoded to binary
+            });
 
-                // Now restore from this path
-                const restoreResult = await restoreBackupFile(result.uri);
+            console.log('[Import] ZIP file written to:', result.uri);
+            setBackupProgress(50);
 
+            // Now restore from this path
+            const restoreResult = await restoreBackupFile(result.uri);
+
+            setBackupProgress(90);
+
+            if (restoreResult.success && restoreResult.data) {
+                // restoreResult.data is already parsed BackupData from restoreBackupFile
+                await importData(restoreResult.data as BackupData);
                 setBackupProgress(100);
                 setIsBackingUp(false);
+                showBackupMessage('success', restoreResult.message || '백업을 성공적으로 복원했습니다.');
+            } else {
+                setIsBackingUp(false);
+                showBackupMessage('error', restoreResult.message);
+            }
 
-                if (restoreResult.success && restoreResult.data) {
-                    // restoreResult.data is already parsed BackupData from restoreBackupFile
-                    await importData(restoreResult.data as BackupData);
-                    showBackupMessage('success', '백업을 성공적으로 복원했습니다.');
-                } else {
-                    showBackupMessage('error', restoreResult.message);
-                }
-            };
-        } catch (e) {
+            // Clean up temp file
+            try {
+                await Filesystem.deleteFile({
+                    path: tempFilename,
+                    directory: Directory.Cache
+                });
+            } catch (e) {
+                // Ignore cleanup errors
+            }
+        } catch (e: any) {
+            console.error('ZIP import error:', e);
             setIsBackingUp(false);
-            showBackupMessage('error', '파일 처리 중 오류가 발생했습니다.');
+            showBackupMessage('error', `파일 처리 중 오류가 발생했습니다: ${e.message || e}`);
         }
         return;
     }
 
     if (!file.name.endsWith('.json')) {
-      showBackupMessage('error', '지원되지 않는 파일 형식입니다.');
+      showBackupMessage('error', '지원되지 않는 파일 형식입니다. (.json 또는 .zip 파일만 지원)');
       return;
     }
 
     // Legacy JSON Import
     try {
+      setIsBackingUp(true);
+      setBackupProgress(20);
+      
       const text = await file.text();
+      setBackupProgress(40);
+      
       const backup: BackupData = JSON.parse(text);
+      setBackupProgress(60);
+      
       const result = await importData(backup);
+      setBackupProgress(100);
+      setIsBackingUp(false);
       
       if (result.success) {
         showBackupMessage('success', result.message);
       } else {
         showBackupMessage('error', result.message);
       }
-    } catch (error) {
+    } catch (error: any) {
       console.error('Import error:', error);
-      showBackupMessage('error', '백업 파일을 읽는 중 오류가 발생했습니다.');
+      setIsBackingUp(false);
+      showBackupMessage('error', `백업 파일을 읽는 중 오류가 발생했습니다: ${error.message || error}`);
     }
   };
 

@@ -224,8 +224,12 @@ export const readImageFromFilesystem = async (path: string): Promise<string | nu
   }
 
   try {
-    // Extract filename from path
-    const pathParts = path.split('/');
+    // Extract filename from path, handling URL encoding
+    let decoded = path;
+    if (path.startsWith('file://')) {
+      decoded = decodeURIComponent(path.replace('file://', ''));
+    }
+    const pathParts = decoded.split('/');
     const fileName = pathParts[pathParts.length - 1];
 
     if (!fileName) return null;
@@ -233,12 +237,21 @@ export const readImageFromFilesystem = async (path: string): Promise<string | nu
     const readFile = await Filesystem.readFile({
       path: fileName,
       directory: Directory.Data
+      // No encoding = returns base64 string
     });
 
-    // Filesystem.readFile returns data as string (base64) by default for text/binary
-    // We need to prepend the data URI prefix if it's missing, but Filesystem usually returns just the base64 content.
-    // Let's assume jpeg for now as we save as jpeg.
-    return `data:image/jpeg;base64,${readFile.data}`;
+    // Detect MIME type from filename extension
+    let mimeType = 'image/jpeg';
+    const lowerName = fileName.toLowerCase();
+    if (lowerName.endsWith('.png')) {
+      mimeType = 'image/png';
+    } else if (lowerName.endsWith('.gif')) {
+      mimeType = 'image/gif';
+    } else if (lowerName.endsWith('.webp')) {
+      mimeType = 'image/webp';
+    }
+
+    return `data:${mimeType};base64,${readFile.data}`;
   } catch (e) {
     console.error('Error reading image from filesystem:', e);
     return null;
