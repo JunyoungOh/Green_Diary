@@ -1,68 +1,52 @@
-name: Android APK Build (Capacitor)
+name: Android APK Build (Native)
 
 on:
   push:
     branches:
       - main
       - master
-    paths-ignore:
-      - 'mobile/**'  # Ignore React Native folder
-      - '**.md'
+    paths:
+      - 'native_app/**'
+      - '.github/workflows/android-build.yml'
   workflow_dispatch:
 
 jobs:
   build:
-    name: Build Android APK (Capacitor)
+    name: Build Android APK (Native)
     runs-on: ubuntu-latest
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-          cache: 'npm'
-          cache-dependency-path: package-lock.json
-
       - name: Setup Java
         uses: actions/setup-java@v4
         with:
           distribution: 'temurin'
-          java-version: '21'
+          java-version: '17'
 
       - name: Setup Android SDK
         uses: android-actions/setup-android@v3
 
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Build web app
-        run: npm run build
-
-      - name: Sync Capacitor
-        run: npx cap sync android
-
       - name: Make gradlew executable
-        run: chmod +x android/gradlew
+        run: chmod +x native_app/gradlew
 
       - name: Build APK
         run: |
-          cd android
+          cd native_app
           ./gradlew assembleDebug --no-daemon
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: greenday-diary-capacitor-apk
-          path: android/app/build/outputs/apk/debug/*.apk
+          name: greenday-diary-native-apk
+          path: native_app/app/build/outputs/apk/debug/*.apk
           retention-days: 30
 
       - name: Create Release (on tag)
         if: startsWith(github.ref, 'refs/tags/')
         uses: softprops/action-gh-release@v1
         with:
-          files: android/app/build/outputs/apk/debug/*.apk
+          files: native_app/app/build/outputs/apk/debug/*.apk
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
