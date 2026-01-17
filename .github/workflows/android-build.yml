@@ -14,6 +14,9 @@ jobs:
   build:
     name: Build Android APK (Native)
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ./native_app
 
     steps:
       - name: Checkout repository
@@ -23,18 +26,16 @@ jobs:
         uses: actions/setup-java@v4
         with:
           distribution: 'temurin'
-          java-version: '21'
+          java-version: '17'
 
       - name: Setup Android SDK
         uses: android-actions/setup-android@v3
 
       - name: Make gradlew executable
-        run: chmod +x native_app/gradlew
+        run: chmod +x gradlew
 
       - name: Build APK
-        run: |
-          cd native_app
-          ./gradlew assembleDebug --no-daemon
+        run: ./gradlew assembleDebug --no-daemon --stacktrace
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
