@@ -3,43 +3,55 @@ package com.greenday.diary.native
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.viewModels
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.rememberNavController
 import com.greenday.diary.native.ui.GreenDayNativeTheme
+import com.greenday.diary.native.ui.screens.DiaryListScreen
+import com.greenday.diary.native.ui.screens.WriteDiaryScreen
 import com.greenday.diary.native.utils.PrivacyUtils
+import com.greenday.diary.native.viewmodel.DiaryViewModel
 
 class MainActivity : ComponentActivity() {
+
+    private val viewModel: DiaryViewModel by viewModels()
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
         // Default to not secure, can be toggled via PrivacyUtils
-        // To match current app behavior (always enabled if PrivacyScreen.enable() is called):
-        // We'll expose a util function to enable/disable it.
-        // For now, let's just initialize it.
         PrivacyUtils.enable(window)
 
         setContent {
             GreenDayNativeTheme {
-                // A surface container using the 'background' color from the theme
+                val navController = rememberNavController()
+
                 Surface(
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background
                 ) {
-                    Greeting("Android Native User")
+                    NavHost(navController = navController, startDestination = "home") {
+                        composable("home") {
+                            DiaryListScreen(
+                                viewModel = viewModel,
+                                onNavigateToWrite = { navController.navigate("write") }
+                            )
+                        }
+                        composable("write") {
+                            WriteDiaryScreen(
+                                viewModel = viewModel,
+                                onNavigateBack = { navController.popBackStack() }
+                            )
+                        }
+                    }
                 }
             }
         }
     }
-}
-
-@Composable
-fun Greeting(name: String, modifier: Modifier = Modifier) {
-    Text(
-        text = "Hello $name! This is the Kotlin Native base.",
-        modifier = modifier
-    )
 }
