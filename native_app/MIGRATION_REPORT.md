@@ -46,12 +46,18 @@ This document details the migration strategy and component mapping from the exis
 - **`utils/NotificationUtils.kt`**: Scheduling reminders via AlarmManager.
 - **`ui/Theme.kt`**: Basic Material 3 Theme setup.
 
-## 5. Next Steps for Full Feature Parity
+## 5. Implementation Status (Completed)
 
-1.  **UI Implementation**: Build the Jetpack Compose screens for `DiaryScreen`, `CalendarScreen`, `Settings`, etc.
-2.  **Logic Wiring**: Connect the UI to the `AppDatabase` via `ViewModel`.
-3.  **Backup/Restore UI**: Implement the file picker to trigger `ZipUtils` and `Json` parsing.
-4.  **Image Picker**: Integrate `ActivityResultContracts` in the Compose UI to call `FileUtils.saveImageToInternalStorage`.
+1.  **UI Implementation**:
+    - `DiaryListScreen` (List & Calendar Tabs).
+    - `WriteDiaryScreen` (Add/Edit/Delete, Image Picker).
+    - `SettingsScreen` (Backup/Restore, Security).
+    - `EntryDetailScreen` (View Mode).
+    - `LockScreen` (Security).
+2.  **Logic Wiring**: MVVM connected via `DiaryViewModel` and `DiaryRepository`.
+3.  **Backup/Restore**: Fully implemented with ZIP export/import using Storage Access Framework.
+4.  **Security**: App Lock on startup, Password Hashing, Privacy Screen (Window Flag).
+5.  **Notifications**: Channel creation and Alarm scheduling.
 
 ## 6. Building
 

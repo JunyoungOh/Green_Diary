@@ -37,10 +37,13 @@ import java.util.Locale
 @Composable
 fun SettingsScreen(
     viewModel: DiaryViewModel,
-    onNavigateBack: () -> Unit
+    onNavigateBack: () -> Unit,
+    onNavigateToLockSetup: () -> Unit,
+    onNavigateToLockRemove: () -> Unit
 ) {
     val context = LocalContext.current
     val backupStatus by viewModel.backupStatus.collectAsState()
+    val userProfile by viewModel.userProfile.collectAsState()
 
     // Export Launcher (Create Document)
     val exportLauncher = rememberLauncherForActivityResult(
@@ -119,6 +122,39 @@ fun SettingsScreen(
                 color = androidx.compose.ui.graphics.Color.Gray,
                 modifier = Modifier.padding(top = 8.dp)
             )
+
+            Spacer(modifier = Modifier.height(32.dp))
+
+            Text(text = "Security", style = androidx.compose.material3.MaterialTheme.typography.titleMedium)
+            Spacer(modifier = Modifier.height(16.dp))
+
+            if (userProfile?.passwordHash == null) {
+                Button(
+                    onClick = onNavigateToLockSetup,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("Set Password")
+                }
+            } else {
+                Button(
+                    onClick = onNavigateToLockSetup, // Setup mode also handles 'Change' effectively if logic allows, or just Re-set
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("Change Password")
+                }
+
+                Spacer(modifier = Modifier.height(12.dp))
+
+                Button(
+                    onClick = onNavigateToLockRemove,
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = androidx.compose.material3.ButtonDefaults.buttonColors(
+                        containerColor = androidx.compose.material3.MaterialTheme.colorScheme.error
+                    )
+                ) {
+                    Text("Remove Password")
+                }
+            }
         }
     }
 }

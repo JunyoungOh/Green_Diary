@@ -93,4 +93,31 @@ class DiaryViewModel(application: Application) : AndroidViewModel(application) {
     fun clearBackupStatus() {
         _backupStatus.value = null
     }
+
+    // Security
+    private val _isLocked = MutableStateFlow(true) // Default to locked until profile loaded
+    val isLocked: StateFlow<Boolean> = _isLocked
+
+    fun unlock() {
+        _isLocked.value = false
+    }
+
+    fun lock() {
+        _isLocked.value = true
+    }
+
+    fun checkPassword(input: String): Boolean {
+        val profile = userProfile.value ?: return false
+        val storedHash = profile.passwordHash ?: return true // No password = valid
+        return com.greenday.diary.native.utils.SecurityUtils.verifyPassword(input, storedHash)
+    }
+
+    fun setPassword(input: String?) {
+        val currentProfile = userProfile.value ?: UserProfile()
+        viewModelScope.launch {
+            val newHash = if (input == null) null else com.greenday.diary.native.utils.SecurityUtils.hashPassword(input)
+            val updatedProfile = currentProfile.copy(passwordHash = newHash)
+            repository.saveUserProfile(updatedProfile)
+        }
+    }
 }
